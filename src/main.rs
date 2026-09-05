@@ -1,13 +1,25 @@
+use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
 use crate::presentation::command;
 use crate::presentation::command::CommandFactory;
 use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
 use crate::presentation::webhook_logger::WebhookLogger;
+use crate::scheduler::battle_royale_scheduler::BattleRoyaleScheduler;
 use application::use_case::chat_ai_characters_use_case::ChatAICharactersUseCase;
 use application::use_case::chat_ai_use_case::ChatAIUseCase;
+#[cfg(debug_assertions)]
+use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
+use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
 use application::use_case::generate_ai_image_use_case::GenerateAIImageUseCase;
 use application::use_case::get_random_twitch_clip_use_case::GetRandomTwitchClipUseCase;
 use application::use_case::get_random_you_tube_video_use_case::GetRandomYouTubeVideoUseCase;
+#[cfg(debug_assertions)]
+use application::use_case::join_battle_royale_for_test_use_case::JoinBattleRoyaleForTestUseCase;
+use application::use_case::join_battle_royale_use_case::JoinBattleRoyaleUseCase;
+use application::use_case::leave_battle_royale_use_case::LeaveBattleRoyaleUseCase;
+use application::use_case::open_battle_royales_use_case::OpenBattleRoyalesUseCase;
+use application::use_case::register_battle_royale_venue_use_case::RegisterBattleRoyaleVenueUseCase;
+use application::use_case::unregister_battle_royale_venue_use_case::UnregisterBattleRoyaleVenueUseCase;
 use common::fluent_proxy::FluentProxy;
 use dashmap::DashSet;
 use fluent::FluentResource;
@@ -20,6 +32,9 @@ use infrastructure::gateway::you_tube;
 use infrastructure::repository::in_memory_ai_chat_activity_repository::InMemoryAIChatActivityRepository;
 use infrastructure::repository::in_memory_ai_chat_character_repository::InMemoryAIChatCharacterRepository;
 use infrastructure::repository::in_memory_ai_chat_history_repository::InMemoryAIChatHistoryRepository;
+use infrastructure::repository::in_memory_battle_royale_champion_repository::InMemoryBattleRoyaleChampionRepository;
+use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBattleRoyaleRepository;
+use infrastructure::repository::in_memory_battle_royale_venue_repository::InMemoryBattleRoyaleVenueRepository;
 use infrastructure::repository::in_memory_image_generation_activity_repository::InMemoryImageGenerationActivityRepository;
 use serenity::all::{
     Command, Context, CreateInteractionResponse, CreateInteractionResponseFollowup,
@@ -29,6 +44,7 @@ use serenity::{Client, async_trait};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
@@ -37,6 +53,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use unic_langid::LanguageIdentifier;
 
 mod presentation;
+mod scheduler;
 
 #[tokio::main]
 async fn main() {
@@ -67,6 +84,14 @@ async fn main() {
     // Setup dependencies
 
     let http_client = reqwest::Client::new();
+
+    let webhook_logger = match std::env::var("LOGGING_WEB_HOOK_URL") {
+        Ok(url) => Some(Arc::new(WebhookLogger::new(http_client.clone(), url))),
+        Err(_) => {
+            warn!("No logging webhook URL provided.");
+            None
+        }
+    };
 
     let gemini_api_key = std::env::var("GEMINI_API_KEY")
         .expect("Environment variable \"GEMINI_API_KEY\" is specified");
@@ -125,6 +150,53 @@ async fn main() {
         fluent_proxy.clone(),
     ));
 
+    let battle_royale_venue_repository = Arc::new(InMemoryBattleRoyaleVenueRepository::new());
+    let battle_royale_repository = Arc::new(InMemoryBattleRoyaleRepository::new());
+    let battle_royale_champion_repository = Arc::new(InMemoryBattleRoyaleChampionRepository::new());
+    let register_battle_royale_venue_use_case = Arc::new(RegisterBattleRoyaleVenueUseCase::new(
+        battle_royale_venue_repository.clone(),
+    ));
+    let unregister_battle_royale_venue_use_case =
+        Arc::new(UnregisterBattleRoyaleVenueUseCase::new(
+            battle_royale_venue_repository.clone(),
+            battle_royale_repository.clone(),
+            battle_royale_champion_repository.clone(),
+        ));
+    let join_battle_royale_use_case = Arc::new(JoinBattleRoyaleUseCase::new(
+        battle_royale_repository.clone(),
+    ));
+    let leave_battle_royale_use_case = Arc::new(LeaveBattleRoyaleUseCase::new(
+        battle_royale_repository.clone(),
+    ));
+    #[cfg(debug_assertions)]
+    let join_battle_royale_for_test_use_case = Arc::new(JoinBattleRoyaleForTestUseCase::new(
+        battle_royale_repository.clone(),
+    ));
+    #[cfg(debug_assertions)]
+    let clear_battle_royale_test_combatants_use_case = Arc::new(
+        ClearBattleRoyaleTestCombatantsUseCase::new(battle_royale_repository.clone()),
+    );
+    let open_battle_royales_use_case = Arc::new(OpenBattleRoyalesUseCase::new(
+        battle_royale_venue_repository.clone(),
+        battle_royale_repository.clone(),
+        battle_royale_champion_repository.clone(),
+    ));
+    let finish_battle_royales_use_case = Arc::new(FinishBattleRoyalesUseCase::new(
+        ai_text_generation_gateway.clone(),
+        battle_royale_repository.clone(),
+        battle_royale_champion_repository.clone(),
+        fluent_proxy.clone(),
+    ));
+    let battle_royale_announcer = Arc::new(BattleRoyaleAnnouncer::new(
+        fluent_proxy.clone(),
+        webhook_logger.clone(),
+    ));
+    let battle_royale_scheduler = Arc::new(BattleRoyaleScheduler::new(
+        open_battle_royales_use_case.clone(),
+        finish_battle_royales_use_case.clone(),
+        battle_royale_announcer.clone(),
+    ));
+
     let gemini_image_client = GeminiClient::new(
         gemini_api_key,
         reqwest::Client::new(),
@@ -163,7 +235,9 @@ async fn main() {
     let token = std::env::var("DISCORD_TOKEN").unwrap();
     let intents = GatewayIntents::GUILD_MESSAGES | GatewayIntents::DIRECT_MESSAGES;
 
-    let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
+    // Only the debug-only commands appended below ever mutate this
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
         Box::new(command::ping::Factory::new(fluent_proxy.clone())),
         Box::new(command::choices::Factory::new(fluent_proxy.clone())),
         Box::new(command::ai_chat::Factory::new(
@@ -188,7 +262,47 @@ async fn main() {
             get_random_twitch_clip_use_case.clone(),
             fluent_proxy.clone(),
         )),
+        Box::new(command::battle_royale_register::Factory::new(
+            register_battle_royale_venue_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
+        Box::new(command::battle_royale_unregister::Factory::new(
+            unregister_battle_royale_venue_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
+        Box::new(command::battle_royale_join::Factory::new(
+            join_battle_royale_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
+        Box::new(command::battle_royale_leave::Factory::new(
+            leave_battle_royale_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
     ];
+
+    // Fighting a round out by hand and filling a roster with stand-ins are there to try the battle
+    // royale out, so a released bot never offers them
+    #[cfg(debug_assertions)]
+    command_factories.extend::<Vec<Box<dyn CommandFactory + Send + Sync>>>(vec![
+        Box::new(command::battle_royale_finish::Factory::new(
+            finish_battle_royales_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
+        Box::new(command::battle_royale_test_join::Factory::new(
+            join_battle_royale_for_test_use_case.clone(),
+            battle_royale_announcer.clone(),
+            fluent_proxy.clone(),
+        )),
+        Box::new(command::battle_royale_test_clear::Factory::new(
+            clear_battle_royale_test_combatants_use_case.clone(),
+            fluent_proxy.clone(),
+        )),
+    ]);
 
     // Setup command and modal routes
 
@@ -206,17 +320,10 @@ async fn main() {
 
     // Run discord bot
 
-    let webhook_logger = match std::env::var("LOGGING_WEB_HOOK_URL") {
-        Ok(url) => Some(WebhookLogger::new(http_client.clone(), url)),
-        Err(_) => {
-            warn!("No logging webhook URL provided.");
-            None
-        }
-    };
-
     let handler = Handler::new(
         command_factories,
         modal_interaction_factories,
+        battle_royale_scheduler,
         webhook_logger,
         fluent_proxy.clone(),
     );
@@ -234,7 +341,9 @@ struct Handler {
     command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
     modal_interaction_factories: HashMap<String, Box<dyn ModalInteractionFactory + Send + Sync>>,
     running_users: DashSet<String>,
-    webhook_logger: Option<WebhookLogger>,
+    battle_royale_scheduler: Arc<BattleRoyaleScheduler>,
+    is_battle_royale_scheduler_started: AtomicBool,
+    webhook_logger: Option<Arc<WebhookLogger>>,
     fluent_proxy: Arc<FluentProxy>,
 }
 
@@ -245,13 +354,16 @@ impl Handler {
             String,
             Box<dyn ModalInteractionFactory + Send + Sync>,
         >,
-        webhook_logger: Option<WebhookLogger>,
+        battle_royale_scheduler: Arc<BattleRoyaleScheduler>,
+        webhook_logger: Option<Arc<WebhookLogger>>,
         fluent_proxy: Arc<FluentProxy>,
     ) -> Self {
         Self {
             command_factories,
             modal_interaction_factories,
             running_users: DashSet::new(),
+            battle_royale_scheduler,
+            is_battle_royale_scheduler_started: AtomicBool::new(false),
             webhook_logger,
             fluent_proxy,
         }
@@ -273,6 +385,17 @@ impl EventHandler for Handler {
         info!("Finished!");
 
         info!("Discord bot is ready!: {}", ready.user.name);
+
+        // "ready" fires again on every reconnection, so the scheduler must be started only once
+        if !self
+            .is_battle_royale_scheduler_started
+            .swap(true, Ordering::SeqCst)
+        {
+            let battle_royale_scheduler = self.battle_royale_scheduler.clone();
+            let http = context.http.clone();
+            tokio::spawn(async move { battle_royale_scheduler.run(http).await });
+            info!("Started the battle royale scheduler.");
+        }
     }
 
     async fn interaction_create(&self, context: Context, interaction: Interaction) {

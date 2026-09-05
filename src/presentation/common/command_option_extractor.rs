@@ -1,5 +1,5 @@
 use crate::presentation::common::serenity_extension::ResolvedValueExtension;
-use serenity::all::ResolvedOption;
+use serenity::all::{ChannelId, ResolvedOption};
 use std::collections::HashMap;
 
 pub struct CommandOptionExtractor<'a> {
@@ -25,6 +25,19 @@ impl<'a> CommandOptionExtractor<'a> {
             .ok_or(Error::InvalidType {
                 option_name: name.to_string(),
                 expected: "string",
+            })
+    }
+
+    pub fn get_channel_id(&self, name: &str) -> Result<ChannelId, Error> {
+        self.map
+            .get(name)
+            .ok_or(Error::OptionNotFound(name.to_string()))?
+            .value
+            .as_channel()
+            .map(|channel| channel.id)
+            .ok_or(Error::InvalidType {
+                option_name: name.to_string(),
+                expected: "channel",
             })
     }
 

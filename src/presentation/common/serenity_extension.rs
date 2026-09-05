@@ -1,8 +1,9 @@
-use serenity::all::{ActionRowComponent, InputText, ResolvedValue};
+use serenity::all::{ActionRowComponent, InputText, PartialChannel, ResolvedValue};
 
 pub trait ResolvedValueExtension<'a> {
     fn as_integer(&self) -> Option<i64>;
     fn as_string(&self) -> Option<&'a str>;
+    fn as_channel(&self) -> Option<&'a PartialChannel>;
 }
 
 impl<'a> ResolvedValueExtension<'a> for ResolvedValue<'a> {
@@ -16,6 +17,13 @@ impl<'a> ResolvedValueExtension<'a> for ResolvedValue<'a> {
     fn as_string(&self) -> Option<&'a str> {
         match *self {
             ResolvedValue::String(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    fn as_channel(&self) -> Option<&'a PartialChannel> {
+        match *self {
+            ResolvedValue::Channel(value) => Some(value),
             _ => None,
         }
     }

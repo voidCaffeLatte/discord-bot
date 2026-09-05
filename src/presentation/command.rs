@@ -5,6 +5,16 @@ use serenity::builder::CreateCommand;
 pub mod ai_chat;
 pub mod ai_conversation;
 pub mod ai_image;
+#[cfg(debug_assertions)]
+pub mod battle_royale_finish;
+pub mod battle_royale_join;
+pub mod battle_royale_leave;
+pub mod battle_royale_register;
+#[cfg(debug_assertions)]
+pub mod battle_royale_test_clear;
+#[cfg(debug_assertions)]
+pub mod battle_royale_test_join;
+pub mod battle_royale_unregister;
 pub mod choices;
 pub mod ping;
 pub mod random_twitch_clip;

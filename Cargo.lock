@@ -434,6 +434,7 @@ dependencies = [
  "infrastructure",
  "rand 0.10.0",
  "reqwest 0.13.2",
+ "rstest",
  "serde_json",
  "serenity",
  "thiserror 2.0.18",

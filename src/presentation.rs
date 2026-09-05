@@ -1,3 +1,4 @@
+pub mod battle_royale_announcer;
 pub mod command;
 mod common;
 pub mod followupable;

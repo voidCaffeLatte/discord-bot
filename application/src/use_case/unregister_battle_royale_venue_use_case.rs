@@ -1,0 +1,63 @@
+use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
+use crate::repository::battle_royale_repository::BattleRoyaleRepository;
+use crate::repository::battle_royale_venue_repository;
+use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
+use std::sync::Arc;
+
+pub struct UnregisterBattleRoyaleVenueUseCase {
+    battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
+    battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
+    battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+}
+
+impl UnregisterBattleRoyaleVenueUseCase {
+    pub fn new(
+        battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
+        battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
+        battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+    ) -> Self {
+        Self {
+            battle_royale_venue_repository,
+            battle_royale_repository,
+            battle_royale_champion_repository,
+        }
+    }
+
+    pub fn run(&self, guild_id: &str) -> Result<UseCaseResult, Error> {
+        // Read the venue before removing it, so that the guild can still be told where the battle
+        // royale used to be announced
+        let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).map_err(
+            |battle_royale_venue_repository::Error::EntryNotFound(_)| Error::VenueNotFound,
+        )?;
+
+        self.battle_royale_venue_repository
+            .remove(guild_id)
+            .map_err(|battle_royale_venue_repository::Error::EntryNotFound(_)| {
+                Error::VenueNotFound
+            })?;
+
+        // Drop the round being held, and the combatants entered into it, so that it is never
+        // announced to an unregistered channel
+        if let Ok(battle_royale) = self.battle_royale_repository.get_by_guild_id(guild_id) {
+            self.battle_royale_repository.remove(battle_royale.id());
+        }
+
+        // Drop the champion as well, so that a guild registering again months later starts over
+        // instead of having a character it has long forgotten walk back onto the throne
+        let _ = self.battle_royale_champion_repository.remove(guild_id);
+
+        Ok(UseCaseResult {
+            announcement_channel_id: battle_royale_venue.announcement_channel_id().to_string(),
+        })
+    }
+}
+
+pub struct UseCaseResult {
+    pub announcement_channel_id: String,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum Error {
+    #[error("battle royale venue is not found")]
+    VenueNotFound,
+}

@@ -1,5 +1,13 @@
 pub mod chat_ai_characters_use_case;
 pub mod chat_ai_use_case;
+pub mod clear_battle_royale_test_combatants_use_case;
+pub mod finish_battle_royales_use_case;
 pub mod generate_ai_image_use_case;
 pub mod get_random_twitch_clip_use_case;
 pub mod get_random_you_tube_video_use_case;
+pub mod join_battle_royale_for_test_use_case;
+pub mod join_battle_royale_use_case;
+pub mod leave_battle_royale_use_case;
+pub mod open_battle_royales_use_case;
+pub mod register_battle_royale_venue_use_case;
+pub mod unregister_battle_royale_venue_use_case;

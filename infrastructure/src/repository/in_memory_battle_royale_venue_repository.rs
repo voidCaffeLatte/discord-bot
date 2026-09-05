@@ -1,0 +1,53 @@
+use application::repository::battle_royale_venue_repository::{BattleRoyaleVenueRepository, Error};
+use dashmap::DashMap;
+use domain::model::battle_royale_venue::BattleRoyaleVenue;
+
+pub struct InMemoryBattleRoyaleVenueRepository {
+    battle_royale_venues: DashMap<String, BattleRoyaleVenue>,
+}
+
+impl Default for InMemoryBattleRoyaleVenueRepository {
+    fn default() -> Self {
+        Self {
+            battle_royale_venues: DashMap::new(),
+        }
+    }
+}
+
+impl InMemoryBattleRoyaleVenueRepository {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
+    fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, Error> {
+        let guild_id = guild_id.to_string();
+        self.battle_royale_venues
+            .get(&guild_id)
+            .map(|entry| entry.clone())
+            .ok_or(Error::EntryNotFound(guild_id))
+    }
+
+    fn get_all(&self) -> Vec<BattleRoyaleVenue> {
+        self.battle_royale_venues
+            .iter()
+            .map(|entry| entry.clone())
+            .collect()
+    }
+
+    fn set(&self, battle_royale_venue: BattleRoyaleVenue) {
+        self.battle_royale_venues.insert(
+            battle_royale_venue.guild_id().to_string(),
+            battle_royale_venue,
+        );
+    }
+
+    fn remove(&self, guild_id: &str) -> Result<(), Error> {
+        let guild_id = guild_id.to_string();
+        self.battle_royale_venues
+            .remove(&guild_id)
+            .map(|_| ())
+            .ok_or(Error::EntryNotFound(guild_id))
+    }
+}
