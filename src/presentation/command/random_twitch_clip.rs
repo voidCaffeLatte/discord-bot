@@ -26,7 +26,7 @@ pub fn parse(options: &[ResolvedOption<'_>]) -> Result<Arguments, ParseError> {
 
     let amount = match command_option_extractor.get_integer("amount") {
         Ok(amount) => usize::try_from(amount).map_err(|_| ParseError::OutOfRange("amount"))?,
-        Err(command_option_extractor::Error::OptionNotFound(_)) => 1,
+        Err(command_option_extractor::GetIntegerError::OptionNotFound(_)) => 1,
         Err(error) => return Err(error.into()),
     };
 

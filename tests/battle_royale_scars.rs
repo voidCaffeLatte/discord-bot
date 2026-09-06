@@ -1,7 +1,7 @@
 use application::gateway::ai_structured_text_generation_gateway::{
-    AIStructuredTextGenerationGateway, StructuredAIText,
+    AIStructuredTextGenerationGateway, GatewayError, StructuredAIText,
 };
-use application::gateway::ai_text_generation_gateway::{GatewayError, Message};
+use application::gateway::ai_text_generation_gateway::Message;
 use application::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use application::repository::battle_royale_repository::BattleRoyaleRepository;
 use application::use_case::finish_battle_royales_use_case::{

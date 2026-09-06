@@ -1,5 +1,5 @@
 use application::gateway::ai_structured_text_generation_gateway::{
-    AIStructuredTextGenerationGateway, StructuredAIText,
+    AIStructuredTextGenerationGateway, GatewayError as StructuredGatewayError, StructuredAIText,
 };
 use application::gateway::ai_text_generation_gateway::GatewayError;
 use application::gateway::ai_text_generation_gateway::{AITextGenerationGateway, Message, Role};
@@ -50,13 +50,46 @@ impl GeminiTextGenerationGateway {
             .filter(|web_references: &Vec<WebReference>| !web_references.is_empty())
     }
 
-    fn map_error(error: gemini::GeminiError) -> GatewayError {
+    fn map_text_error(error: gemini::GenerateTextError) -> GatewayError {
         match error {
-            gemini::GeminiError::HttpRequestFailed(error) => GatewayError::RequestFailed(error),
-            gemini::GeminiError::HttpStatusError { status, body } => {
-                GatewayError::RequestFailed(anyhow::anyhow!("HTTP {status}: {body}"))
+            gemini::GenerateTextError::RequestFailed(error) => match error {
+                gemini::error::SendRequestError::HttpRequestFailed(error) => {
+                    GatewayError::RequestFailed(error)
+                }
+                gemini::error::SendRequestError::HttpStatusError { status, body } => {
+                    GatewayError::RequestFailed(anyhow::anyhow!("HTTP {status}: {body}"))
+                }
+                error @ gemini::error::SendRequestError::JsonParseError(_) => {
+                    GatewayError::InvalidResponse(error.into())
+                }
+            },
+            gemini::GenerateTextError::ExtractionFailed(error) => {
+                GatewayError::InvalidResponse(error.into())
             }
-            error => GatewayError::InvalidResponse(error.into()),
+        }
+    }
+
+    fn map_structured_text_error(
+        error: gemini::GenerateStructuredTextError,
+    ) -> StructuredGatewayError {
+        match error {
+            gemini::GenerateStructuredTextError::RequestFailed(error) => match error {
+                gemini::error::SendRequestError::HttpRequestFailed(error) => {
+                    StructuredGatewayError::RequestFailed(error)
+                }
+                gemini::error::SendRequestError::HttpStatusError { status, body } => {
+                    StructuredGatewayError::RequestFailed(anyhow::anyhow!("HTTP {status}: {body}"))
+                }
+                error @ gemini::error::SendRequestError::JsonParseError(_) => {
+                    StructuredGatewayError::InvalidResponse(error.into())
+                }
+            },
+            gemini::GenerateStructuredTextError::ExtractionFailed(error) => {
+                StructuredGatewayError::InvalidResponse(error.into())
+            }
+            error @ gemini::GenerateStructuredTextError::JsonParseError(_) => {
+                StructuredGatewayError::InvalidResponse(error.into())
+            }
         }
     }
 }
@@ -73,7 +106,7 @@ impl AITextGenerationGateway for GeminiTextGenerationGateway {
             .client
             .generate_text(&request)
             .await
-            .map_err(Self::map_error)?;
+            .map_err(Self::map_text_error)?;
         let web_references = Self::extract_web_references(response.grounding);
 
         Ok(AIText::new(response.text, web_references))
@@ -89,13 +122,13 @@ where
         &self,
         messages: &[Message],
         system_instruction: &str,
-    ) -> Result<StructuredAIText<T>, GatewayError> {
+    ) -> Result<StructuredAIText<T>, StructuredGatewayError> {
         let request = Self::build_request(messages, system_instruction);
         let response = self
             .client
             .generate_structured_text::<T>(&request)
             .await
-            .map_err(Self::map_error)?;
+            .map_err(Self::map_structured_text_error)?;
         let web_references = Self::extract_web_references(response.grounding);
 
         Ok(StructuredAIText::new(response.data, web_references))

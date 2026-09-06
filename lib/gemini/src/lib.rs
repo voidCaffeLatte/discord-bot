@@ -5,4 +5,4 @@ pub mod types;
 mod dto;
 
 pub use client::GeminiClient;
-pub use error::GeminiError;
+pub use error::{GenerateImageError, GenerateStructuredTextError, GenerateTextError};

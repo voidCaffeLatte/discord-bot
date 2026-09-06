@@ -1,5 +1,8 @@
 use crate::dto;
-use crate::error::GeminiError;
+use crate::error::{
+    ExtractImageResponseError, ExtractResponseError, GenerateImageError,
+    GenerateStructuredTextError, GenerateTextError, SendRequestError,
+};
 use crate::types;
 
 pub struct GeminiClient {
@@ -21,7 +24,7 @@ impl GeminiClient {
         &self,
         prompt: &str,
         system_instruction: Option<&str>,
-    ) -> Result<types::ImageResponse, GeminiError> {
+    ) -> Result<types::ImageResponse, GenerateImageError> {
         let generation_config = dto::GenerationConfig {
             response_mime_type: None,
             response_json_schema: None,
@@ -65,7 +68,7 @@ impl GeminiClient {
     pub async fn generate_text(
         &self,
         request: &types::TextRequest,
-    ) -> Result<types::TextResponse, GeminiError> {
+    ) -> Result<types::TextResponse, GenerateTextError> {
         let dto_request = self.build_dto_request(request, None);
         let dto_response = self.send_request(&dto_request).await?;
         let (text, grounding) = self.extract_response(&dto_response)?;
@@ -76,7 +79,7 @@ impl GeminiClient {
     pub async fn generate_structured_text<T>(
         &self,
         request: &types::TextRequest,
-    ) -> Result<types::StructuredTextResponse<T>, GeminiError>
+    ) -> Result<types::StructuredTextResponse<T>, GenerateStructuredTextError>
     where
         T: schemars::JsonSchema + serde::de::DeserializeOwned,
     {
@@ -89,12 +92,15 @@ impl GeminiClient {
         let dto_response = self.send_request(&dto_request).await?;
         let (text, grounding) = self.extract_response(&dto_response)?;
         let data: T = serde_json::from_str(&text)
-            .map_err(|error| GeminiError::JsonParseError(error.into()))?;
+            .map_err(|error| GenerateStructuredTextError::JsonParseError(error.into()))?;
 
         Ok(types::StructuredTextResponse { data, grounding })
     }
 
-    async fn send_request(&self, request: &dto::Request) -> Result<dto::Response, GeminiError> {
+    async fn send_request(
+        &self,
+        request: &dto::Request,
+    ) -> Result<dto::Response, SendRequestError> {
         let request_json = serde_json::to_string_pretty(request)
             .unwrap_or_else(|e| format!("<serialization error: {e}>"));
         tracing::debug!(target: "gemini", body = %request_json, "Gemini API request");
@@ -106,13 +112,13 @@ impl GeminiClient {
             .json(request)
             .send()
             .await
-            .map_err(|error| GeminiError::HttpRequestFailed(error.into()))?;
+            .map_err(|error| SendRequestError::HttpRequestFailed(error.into()))?;
 
         let status = response.status();
         let response_text = response
             .text()
             .await
-            .map_err(|error| GeminiError::HttpRequestFailed(error.into()))?;
+            .map_err(|error| SendRequestError::HttpRequestFailed(error.into()))?;
 
         let response_json = serde_json::from_str::<serde_json::Value>(&response_text)
             .and_then(|v| serde_json::to_string_pretty(&v))
@@ -120,14 +126,14 @@ impl GeminiClient {
         tracing::debug!(target: "gemini", body = %response_json, "Gemini API response");
 
         if !status.is_success() {
-            return Err(GeminiError::HttpStatusError {
+            return Err(SendRequestError::HttpStatusError {
                 status,
                 body: response_text,
             });
         }
 
         let response: dto::Response = serde_json::from_str(&response_text)
-            .map_err(|error| GeminiError::JsonParseError(error.into()))?;
+            .map_err(|error| SendRequestError::JsonParseError(error.into()))?;
 
         Ok(response)
     }
@@ -192,12 +198,12 @@ impl GeminiClient {
     fn extract_response(
         &self,
         response: &dto::Response,
-    ) -> Result<(String, Option<types::Grounding>), GeminiError> {
+    ) -> Result<(String, Option<types::Grounding>), ExtractResponseError> {
         let candidate = response
             .candidates
             .as_ref()
             .and_then(|candidates| candidates.first())
-            .ok_or(GeminiError::NoCandidates)?;
+            .ok_or(ExtractResponseError::NoCandidates)?;
 
         let text = candidate
             .content
@@ -214,7 +220,7 @@ impl GeminiClient {
                     Some(texts.join("\n"))
                 }
             })
-            .ok_or(GeminiError::NoText)?;
+            .ok_or(ExtractResponseError::NoText)?;
 
         let grounding = candidate.grounding_metadata.as_ref().and_then(|metadata| {
             let chunks: Vec<types::GroundingChunk> = metadata
@@ -250,7 +256,7 @@ impl GeminiClient {
     fn extract_image_response(
         &self,
         response: &dto::Response,
-    ) -> Result<(Vec<u8>, String), GeminiError> {
+    ) -> Result<(Vec<u8>, String), ExtractImageResponseError> {
         use base64::Engine;
         use base64::prelude::BASE64_STANDARD;
 
@@ -258,18 +264,18 @@ impl GeminiClient {
             .candidates
             .as_ref()
             .and_then(|candidates| candidates.first())
-            .ok_or(GeminiError::NoCandidates)?;
+            .ok_or(ExtractImageResponseError::NoCandidates)?;
 
         let inline_data = candidate
             .content
             .as_ref()
             .and_then(|content| content.parts.as_ref())
             .and_then(|parts| parts.iter().find_map(|part| part.inline_data.as_ref()))
-            .ok_or(GeminiError::NoImage)?;
+            .ok_or(ExtractImageResponseError::NoImage)?;
 
         let bytes = BASE64_STANDARD
             .decode(&inline_data.data)
-            .map_err(|error| GeminiError::Base64DecodeError(error.into()))?;
+            .map_err(|error| ExtractImageResponseError::Base64DecodeError(error.into()))?;
         Ok((bytes, inline_data.mime_type.clone()))
     }
 }
