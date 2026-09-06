@@ -9,6 +9,12 @@ common--error--invalid-command-option =
     コマンドの引数を解釈できませんでした。
     入力内容を確認してから再度実行してください。
 
+admin--command--description = 管理者向けの操作
+admin--command--battle-royale--description = バトルロイヤルの管理
+
+debug--command--description = 動作確認用の操作
+debug--command--battle-royale--description = バトルロイヤルの動作確認
+
 random-twitch-clip--command--description = 指定したチャンネルのクリップの中からランダムに取得する
 random-twitch-clip--command-option--user-id--description = ユーザー ID ("https://www.twitch.tv/<ユーザー ID>")
 random-twitch-clip--command-option--amount--description = 取得数
@@ -132,7 +138,6 @@ ping--command--description = Ping!
 ping--response--body = Pong!
 
 battle-royale--command--description = バトルロイヤル
-battle-royale--command--admin--description = バトルロイヤルの管理 (管理者限定)
 battle-royale--command--admin-register--description = バトルロイヤルの開催地として告知チャンネルを登録する (管理者限定)
 battle-royale--command--admin-unregister--description = バトルロイヤルの開催地の登録を解除する (管理者限定)
 battle-royale--command--join--description = 受付中のバトルロイヤルに、自身のキャラクターを登録する
@@ -248,12 +253,10 @@ battle-royale--battle--user-prompt =
 battle-royale--error--guild-only = このコマンドはサーバー内でのみ実行できます。
 battle-royale--error--venue-not-registered = このサーバーにはバトルロイヤルの開催地が登録されていません。
 battle-royale--error--character-not-registered = 今回のバトルロイヤルにキャラクターを登録していません。
-battle-royale--error--administrator-only = このサブコマンドは管理者のみ実行できます。
 battle-royale--error--not-held = 現在受付中のバトルロイヤルはありません。
 battle-royale--error--not-recruiting = 現在受付中のバトルロイヤルはありません。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--already-closed = 参加の受付は既に締め切られました。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--roster-full = 参加者が定員の { $maximum-combatant-count } 人に達しているため、これ以上参加できません。
-battle-royale--command--debug--description = バトルロイヤルの動作確認 (管理者限定)
 battle-royale--command--debug-join--description = テスト用の参加者を 1 人登録する (管理者限定)
 battle-royale--command--debug-clear--description = テスト用の参加者をすべて削除する (管理者限定)
 battle-royale--command--debug-finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する (管理者限定)

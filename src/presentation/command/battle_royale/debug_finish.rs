@@ -1,6 +1,5 @@
 use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
 use crate::presentation::command::CommandResult;
-use crate::presentation::command::battle_royale;
 use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
@@ -28,10 +27,6 @@ pub async fn run(
     // Generating the battle and posting it round by round takes a while, which the deferred
     // reply covers
     interaction.defer_ephemeral(&context.http).await?;
-
-    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
-        return Ok(());
-    }
 
     let Some(guild_id) = interaction.guild_id else {
         let error_message = fluent_proxy.get_message("battle-royale--error--guild-only", None);

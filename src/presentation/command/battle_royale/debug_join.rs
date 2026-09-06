@@ -1,5 +1,4 @@
 use crate::presentation::battle_royale_announcer::{BattleRoyaleAnnouncer, ParticipationNotice};
-use crate::presentation::command::battle_royale;
 use crate::presentation::command::{CommandResult, ParseError};
 use crate::presentation::common::command_option_extractor::CommandOptionExtractor;
 use application::use_case::join_battle_royale_for_test_use_case;
@@ -79,10 +78,6 @@ pub async fn run(
     arguments: Arguments,
 ) -> CommandResult {
     interaction.defer_ephemeral(&context.http).await?;
-
-    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
-        return Ok(());
-    }
 
     let now = Utc::now();
 

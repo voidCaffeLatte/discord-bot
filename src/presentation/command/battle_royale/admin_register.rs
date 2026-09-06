@@ -1,5 +1,4 @@
 use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
-use crate::presentation::command::battle_royale;
 use crate::presentation::command::{CommandResult, ParseError};
 use crate::presentation::common::command_option_extractor::CommandOptionExtractor;
 use application::use_case::register_battle_royale_venue_use_case::RegisterBattleRoyaleVenueUseCase;
@@ -53,10 +52,6 @@ pub async fn run(
 ) -> CommandResult {
     // The registration concerns the guild as a whole, so it is never shown to the members
     interaction.defer_ephemeral(&context.http).await?;
-
-    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
-        return Ok(());
-    }
 
     let now = Utc::now();
 

@@ -50,7 +50,7 @@ that every round has a title to be taken. It fights under a participant of its o
 under the member who won with it, which leaves that member free to enter a fresh character
 alongside it. A champion that wins its own defence keeps the throne, so it stands in round after
 round until a member takes it. The champion counts towards the two characters a round needs and
-occupies one of its 10 slots, and `/battle-royale debug clear` leaves it standing.
+occupies one of its 10 slots, and `/debug battle-royale clear` leaves it standing.
 
 Each victory, including the first, gives the champion one lasting scar or weakness drawn from
 that battle, up to five. Scars are stored separately from the original profile, shown with
@@ -72,34 +72,39 @@ included. Once the roster is full the next member to enter is turned away rather
 out of the battle — though anyone already entered can still rewrite their character, which never
 grows the roster.
 
-An administrator opts a server in with `/battle-royale admin register channel:<channel>` and out
-with `/battle-royale admin unregister`. Both post a
+An administrator opts a server in with `/admin battle-royale register channel:<channel>` and out
+with `/admin battle-royale unregister`. Both post a
 public notice to the announcement channel — registering tells the channel it has become the venue
 and when the battle is fought, and unregistering tells it the battle royale has ended there.
 Unregistering also forgets the server's champion, so registering again starts over.
 
-#### Administrator-only sub-commands
-
-Discord grants permissions to a command as a whole rather than to its sub-commands, so the
-`admin` and `debug` groups check for the Administrator permission themselves and turn the other
-members away.
-
 #### Debug-only sub-commands
 
 Three further sub-commands exist to try the feature out, and are **only registered in a debug
-build** (they are compiled out under `#[cfg(debug_assertions)]`, so a released bot never offers
-them).
+build** (the whole `/debug` command is compiled out under `#[cfg(debug_assertions)]`, so a released
+bot never offers it).
 
 | Sub-command | Purpose |
 |---|---|
-| `/battle-royale debug finish` | Close the round being held and post its battle immediately, without waiting for the battle hour |
-| `/battle-royale debug join` | Enter a combatant nobody owns into the round being recruited, named by `name` and described by `character`. Entering the same name again rewrites that stand-in. |
-| `/battle-royale debug clear` | Remove every stand-in from the round being recruited, leaving the characters the members entered |
+| `/debug battle-royale finish` | Close the round being held and post its battle immediately, without waiting for the battle hour |
+| `/debug battle-royale join` | Enter a combatant nobody owns into the round being recruited, named by `name` and described by `character`. Entering the same name again rewrites that stand-in. |
+| `/debug battle-royale clear` | Remove every stand-in from the round being recruited, leaving the characters the members entered |
 
 ### Utility
 
 - `/ping` — Check bot status
 - `/choices` — Randomly pick from a list of user-provided options
+
+### Administration (`/admin`)
+
+Everything only an administrator may do lives under `/admin`, grouped by the feature it belongs to
+(`/admin battle-royale register`, and so on). Discord grants permissions to a command as a whole
+rather than to its sub-commands, so gathering them under one command restricted to the
+Administrator permission is what keeps them out of the members' reach. A feature that gains an
+administrator-only operation adds it here rather than beside the commands its members run.
+
+`/debug` mirrors this for what is there to try a feature out, and the whole command is compiled out
+of a release build.
 
 ## Architecture
 

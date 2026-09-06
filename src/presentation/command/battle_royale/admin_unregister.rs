@@ -1,6 +1,5 @@
 use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
 use crate::presentation::command::CommandResult;
-use crate::presentation::command::battle_royale;
 use application::use_case::unregister_battle_royale_venue_use_case;
 use application::use_case::unregister_battle_royale_venue_use_case::UnregisterBattleRoyaleVenueUseCase;
 use common::fluent_proxy::FluentProxy;
@@ -29,10 +28,6 @@ pub async fn run(
     interaction: &CommandInteraction,
 ) -> CommandResult {
     interaction.defer_ephemeral(&context.http).await?;
-
-    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
-        return Ok(());
-    }
 
     let Some(guild_id) = interaction.guild_id else {
         let error_message = fluent_proxy.get_message("battle-royale--error--guild-only", None);

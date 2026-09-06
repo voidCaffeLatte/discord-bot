@@ -3,11 +3,14 @@ use crate::presentation::dependencies::Dependencies;
 use serenity::all::{CommandInteraction, Context, ResolvedOption, ResolvedValue};
 use serenity::builder::CreateCommand;
 
+pub mod admin;
 pub mod ai_chat;
 pub mod ai_conversation;
 pub mod ai_image;
 pub mod battle_royale;
 pub mod choices;
+#[cfg(debug_assertions)]
+pub mod debug;
 pub mod ping;
 pub mod random_twitch_clip;
 pub mod random_you_tube_video;
@@ -52,18 +55,18 @@ impl Command {
                 &options,
             )?)),
             ["battle-royale", "leave"] => Ok(Self::BattleRoyaleLeave),
-            ["battle-royale", "admin", "register"] => Ok(Self::BattleRoyaleAdminRegister(
+            ["admin", "battle-royale", "register"] => Ok(Self::BattleRoyaleAdminRegister(
                 battle_royale::admin_register::parse(&options)?,
             )),
-            ["battle-royale", "admin", "unregister"] => Ok(Self::BattleRoyaleAdminUnregister),
+            ["admin", "battle-royale", "unregister"] => Ok(Self::BattleRoyaleAdminUnregister),
             #[cfg(debug_assertions)]
-            ["battle-royale", "debug", "join"] => Ok(Self::BattleRoyaleDebugJoin(
+            ["debug", "battle-royale", "join"] => Ok(Self::BattleRoyaleDebugJoin(
                 battle_royale::debug_join::parse(&options)?,
             )),
             #[cfg(debug_assertions)]
-            ["battle-royale", "debug", "clear"] => Ok(Self::BattleRoyaleDebugClear),
+            ["debug", "battle-royale", "clear"] => Ok(Self::BattleRoyaleDebugClear),
             #[cfg(debug_assertions)]
-            ["battle-royale", "debug", "finish"] => Ok(Self::BattleRoyaleDebugFinish),
+            ["debug", "battle-royale", "finish"] => Ok(Self::BattleRoyaleDebugFinish),
             segments => Err(ParseError::UnknownCommand(segments.join(" "))),
         }
     }
@@ -224,6 +227,9 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
             &dependencies.fluent_proxy,
         ),
         battle_royale::specification(&dependencies.fluent_proxy),
+        admin::specification(&dependencies.fluent_proxy),
+        #[cfg(debug_assertions)]
+        debug::specification(&dependencies.fluent_proxy),
     ]
 }
 

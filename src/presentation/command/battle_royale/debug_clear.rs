@@ -1,5 +1,4 @@
 use crate::presentation::command::CommandResult;
-use crate::presentation::command::battle_royale;
 use application::use_case::clear_battle_royale_test_combatants_use_case;
 use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
 use chrono::Utc;
@@ -27,10 +26,6 @@ pub async fn run(
 ) -> CommandResult {
     // Tidying up is not part of the game, so the guild is never told about it
     interaction.defer_ephemeral(&context.http).await?;
-
-    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
-        return Ok(());
-    }
 
     let Some(guild_id) = interaction.guild_id else {
         let error_message = fluent_proxy.get_message("battle-royale--error--guild-only", None);
