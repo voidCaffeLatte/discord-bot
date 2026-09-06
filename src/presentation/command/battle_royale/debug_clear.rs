@@ -1,20 +1,21 @@
 use crate::presentation::command::CommandResult;
+use crate::presentation::command::battle_royale;
 use application::use_case::clear_battle_royale_test_combatants_use_case;
 use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
 use fluent::fluent_args;
 use serenity::all::{
-    CommandInteraction, Context, CreateCommand, CreateInteractionResponseFollowup, Permissions,
+    CommandInteraction, CommandOptionType, Context, CreateCommandOption,
+    CreateInteractionResponseFollowup,
 };
 
-pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
-    CreateCommand::new("battle-royale-test-clear")
-        .description(
-            fluent_proxy.get_message("battle-royale--command--test-clear--description", None),
-        )
-        .default_member_permissions(Permissions::ADMINISTRATOR)
-        .dm_permission(false)
+pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOption {
+    CreateCommandOption::new(
+        CommandOptionType::SubCommand,
+        "clear",
+        fluent_proxy.get_message("battle-royale--command--debug-clear--description", None),
+    )
 }
 
 /// Removes every stand-in a round was tried out with, leaving the characters the members own.
@@ -26,6 +27,10 @@ pub async fn run(
 ) -> CommandResult {
     // Tidying up is not part of the game, so the guild is never told about it
     interaction.defer_ephemeral(&context.http).await?;
+
+    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
+        return Ok(());
+    }
 
     let Some(guild_id) = interaction.guild_id else {
         let error_message = fluent_proxy.get_message("battle-royale--error--guild-only", None);

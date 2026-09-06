@@ -28,11 +28,11 @@ Fetch random videos from a YouTube channel by providing its handle (e.g. `@chann
 
 Fetch random clips from a Twitch streamer by providing their user ID, with an optional amount to fetch more than one at a time. Displays title, view count, duration, creation date, and link.
 
-### Battle Royale (`/battle-royale-*`)
+### Battle Royale (`/battle-royale`)
 
 A battle royale between the members of a server, held automatically once a day.
 
-1. Members enter with `/battle-royale-join name:<text> character:<text>` — a character name plus free-form prose describing it, rewritable any number of times, withdrawable with `/battle-royale-leave`
+1. Members enter with `/battle-royale join name:<text> character:<text>` — a character name plus free-form prose describing it, rewritable any number of times, withdrawable with `/battle-royale leave`
 2. At 21:00 in the Asia/Tokyo time zone the roster freezes, and the AI writes the arena, the battle round by round, and the final ranking
 3. The battle is posted to the announcement channel — the arena, then who entered and with what character, then one message per round, ending with the ranking
 4. The round and every character entered into it are discarded, and only the winner is remembered, as the server's champion
@@ -50,7 +50,7 @@ that every round has a title to be taken. It fights under a participant of its o
 under the member who won with it, which leaves that member free to enter a fresh character
 alongside it. A champion that wins its own defence keeps the throne, so it stands in round after
 round until a member takes it. The champion counts towards the two characters a round needs and
-occupies one of its 10 slots, and `/battle-royale-test-clear` leaves it standing.
+occupies one of its 10 slots, and `/battle-royale debug clear` leaves it standing.
 
 Each victory, including the first, gives the champion one lasting scar or weakness drawn from
 that battle, up to five. Scars are stored separately from the original profile, shown with
@@ -72,23 +72,29 @@ included. Once the roster is full the next member to enter is turned away rather
 out of the battle — though anyone already entered can still rewrite their character, which never
 grows the roster.
 
-An administrator opts a server in with `/battle-royale-register channel:<channel>` and out with
-`/battle-royale-unregister`. Both are restricted to the Administrator permission, and both post a
+An administrator opts a server in with `/battle-royale admin register channel:<channel>` and out
+with `/battle-royale admin unregister`. Both post a
 public notice to the announcement channel — registering tells the channel it has become the venue
 and when the battle is fought, and unregistering tells it the battle royale has ended there.
 Unregistering also forgets the server's champion, so registering again starts over.
 
-#### Debug-only commands
+#### Administrator-only sub-commands
 
-Three further commands exist to try the feature out, and are **only registered in a debug build**
-(they are compiled out under `#[cfg(debug_assertions)]`, so a released bot never offers them). They
-are restricted to the Administrator permission as well.
+Discord grants permissions to a command as a whole rather than to its sub-commands, so the
+`admin` and `debug` groups check for the Administrator permission themselves and turn the other
+members away.
 
-| Command | Purpose |
+#### Debug-only sub-commands
+
+Three further sub-commands exist to try the feature out, and are **only registered in a debug
+build** (they are compiled out under `#[cfg(debug_assertions)]`, so a released bot never offers
+them).
+
+| Sub-command | Purpose |
 |---|---|
-| `/battle-royale-finish` | Close the round being held and post its battle immediately, without waiting for the battle hour |
-| `/battle-royale-test-join` | Enter a combatant nobody owns into the round being recruited, named by `name` and described by `character`. Entering the same name again rewrites that stand-in. |
-| `/battle-royale-test-clear` | Remove every stand-in from the round being recruited, leaving the characters the members entered |
+| `/battle-royale debug finish` | Close the round being held and post its battle immediately, without waiting for the battle hour |
+| `/battle-royale debug join` | Enter a combatant nobody owns into the round being recruited, named by `name` and described by `character`. Entering the same name again rewrites that stand-in. |
+| `/battle-royale debug clear` | Remove every stand-in from the round being recruited, leaving the characters the members entered |
 
 ### Utility
 

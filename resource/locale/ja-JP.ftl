@@ -131,11 +131,12 @@ choices--response--choice = - { $choice }
 ping--command--description = Ping!
 ping--response--body = Pong!
 
-battle-royale--command--register--description = バトルロイヤルの開催地として告知チャンネルを登録する (管理者限定)
-battle-royale--command--unregister--description = バトルロイヤルの開催地の登録を解除する (管理者限定)
+battle-royale--command--description = バトルロイヤル
+battle-royale--command--admin--description = バトルロイヤルの管理 (管理者限定)
+battle-royale--command--admin-register--description = バトルロイヤルの開催地として告知チャンネルを登録する (管理者限定)
+battle-royale--command--admin-unregister--description = バトルロイヤルの開催地の登録を解除する (管理者限定)
 battle-royale--command--join--description = 受付中のバトルロイヤルに、自身のキャラクターを登録する
 battle-royale--command--leave--description = 受付中のバトルロイヤルから離脱する
-battle-royale--command--finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する (管理者限定)
 battle-royale--command-option--channel--description = 告知チャンネル
 battle-royale--command-option--name--description = キャラクターの名前 (結果発表時にこのサーバーへ公開されます)
 battle-royale--command-option--character--description = 自身のキャラクターの説明 (結果発表時にこのサーバーへ公開されます)
@@ -176,14 +177,14 @@ battle-royale--announcement--venue-unregistered =
     このサーバーでは今後開催されません。
 battle-royale--announcement--opening =
     # ⚔️ バトルロイヤルの参加受付を開始します
-    参加希望者は開戦時間までに {"/"}battle-royale-join でキャラクターを登録してください。
+    参加希望者は開戦時間までに {"/"}battle-royale join でキャラクターを登録してください。
     ⏳ 開戦: { $starts-at }
 battle-royale--announcement--opening-with-champion =
     # ⚔️ バトルロイヤルの参加受付を開始します
     👑 前回優勝の **{ $champion-name }** が王座を守るために参戦しています。
     🩹 王者の傷・弱点（{ $scar-count } / 5）
     { $champion-scars }
-    参加希望者は開戦時間までに {"/"}battle-royale-join でキャラクターを登録してください。
+    参加希望者は開戦時間までに {"/"}battle-royale join でキャラクターを登録してください。
     ⏳ 開戦: { $starts-at }
 battle-royale--announcement--participation-joined = 🗡️ **{ $participant-name }** が参加しました。(参加者 { $combatant-count } 人)
 battle-royale--announcement--participation-rewrote = ✏️ **{ $participant-name }** がキャラクターを書き換えました。(参加者 { $combatant-count } 人)
@@ -247,14 +248,17 @@ battle-royale--battle--user-prompt =
 battle-royale--error--guild-only = このコマンドはサーバー内でのみ実行できます。
 battle-royale--error--venue-not-registered = このサーバーにはバトルロイヤルの開催地が登録されていません。
 battle-royale--error--character-not-registered = 今回のバトルロイヤルにキャラクターを登録していません。
+battle-royale--error--administrator-only = このサブコマンドは管理者のみ実行できます。
 battle-royale--error--not-held = 現在受付中のバトルロイヤルはありません。
 battle-royale--error--not-recruiting = 現在受付中のバトルロイヤルはありません。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--already-closed = 参加の受付は既に締め切られました。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--roster-full = 参加者が定員の { $maximum-combatant-count } 人に達しているため、これ以上参加できません。
-battle-royale--command--test-join--description = テスト用の参加者を 1 人登録する (管理者限定)
-battle-royale--command--test-clear--description = テスト用の参加者をすべて削除する (管理者限定)
-battle-royale--command-option--test-name--description = テスト参加者の名前
-battle-royale--command-option--test-character--description = テスト参加者のキャラクターの説明
+battle-royale--command--debug--description = バトルロイヤルの動作確認 (管理者限定)
+battle-royale--command--debug-join--description = テスト用の参加者を 1 人登録する (管理者限定)
+battle-royale--command--debug-clear--description = テスト用の参加者をすべて削除する (管理者限定)
+battle-royale--command--debug-finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する (管理者限定)
+battle-royale--command-option--debug-name--description = テスト参加者の名前
+battle-royale--command-option--debug-character--description = テスト参加者のキャラクターの説明
 battle-royale--response--test-character-registered =
     ## 🧪 テスト参加者を登録しました
     名前: { $test-name }

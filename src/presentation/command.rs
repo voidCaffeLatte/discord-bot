@@ -1,21 +1,12 @@
 use crate::presentation::common::command_option_extractor;
 use crate::presentation::dependencies::Dependencies;
-use serenity::all::{CommandInteraction, Context};
+use serenity::all::{CommandInteraction, Context, ResolvedOption, ResolvedValue};
 use serenity::builder::CreateCommand;
 
 pub mod ai_chat;
 pub mod ai_conversation;
 pub mod ai_image;
-#[cfg(debug_assertions)]
-pub mod battle_royale_finish;
-pub mod battle_royale_join;
-pub mod battle_royale_leave;
-pub mod battle_royale_register;
-#[cfg(debug_assertions)]
-pub mod battle_royale_test_clear;
-#[cfg(debug_assertions)]
-pub mod battle_royale_test_join;
-pub mod battle_royale_unregister;
+pub mod battle_royale;
 pub mod choices;
 pub mod ping;
 pub mod random_twitch_clip;
@@ -30,50 +21,50 @@ pub enum Command {
     RandomYouTubeVideo(random_you_tube_video::Arguments),
     AIChat(ai_chat::Arguments),
     AIConversation(ai_conversation::Arguments),
-    BattleRoyaleRegister(battle_royale_register::Arguments),
-    BattleRoyaleUnregister,
-    BattleRoyaleJoin(battle_royale_join::Arguments),
+    BattleRoyaleJoin(battle_royale::join::Arguments),
     BattleRoyaleLeave,
+    BattleRoyaleAdminRegister(battle_royale::admin_register::Arguments),
+    BattleRoyaleAdminUnregister,
     #[cfg(debug_assertions)]
-    BattleRoyaleTestJoin(battle_royale_test_join::Arguments),
+    BattleRoyaleDebugJoin(battle_royale::debug_join::Arguments),
     #[cfg(debug_assertions)]
-    BattleRoyaleTestClear,
+    BattleRoyaleDebugClear,
     #[cfg(debug_assertions)]
-    BattleRoyaleFinish,
+    BattleRoyaleDebugFinish,
 }
 
 impl Command {
     pub fn parse(interaction: &CommandInteraction) -> Result<Self, ParseError> {
-        let options = interaction.data.options();
-        match interaction.data.name.as_str() {
-            "ping" => Ok(Self::Ping),
-            "choices" => Ok(Self::Choices(choices::parse(&options)?)),
-            "ai-image" => Ok(Self::AIImage(ai_image::parse(&options)?)),
-            "random-twitch-clip" => {
+        let (segments, options) = resolve_command_path(interaction);
+        match segments.as_slice() {
+            ["ping"] => Ok(Self::Ping),
+            ["choices"] => Ok(Self::Choices(choices::parse(&options)?)),
+            ["ai-image"] => Ok(Self::AIImage(ai_image::parse(&options)?)),
+            ["random-twitch-clip"] => {
                 Ok(Self::RandomTwitchClip(random_twitch_clip::parse(&options)?))
             }
-            "random-youtube-video" => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
+            ["random-youtube-video"] => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
                 &options,
             )?)),
-            "ai-chat" => Ok(Self::AIChat(ai_chat::parse(&options)?)),
-            "ai-conversation" => Ok(Self::AIConversation(ai_conversation::parse(&options)?)),
-            "battle-royale-register" => Ok(Self::BattleRoyaleRegister(
-                battle_royale_register::parse(&options)?,
+            ["ai-chat"] => Ok(Self::AIChat(ai_chat::parse(&options)?)),
+            ["ai-conversation"] => Ok(Self::AIConversation(ai_conversation::parse(&options)?)),
+            ["battle-royale", "join"] => Ok(Self::BattleRoyaleJoin(battle_royale::join::parse(
+                &options,
+            )?)),
+            ["battle-royale", "leave"] => Ok(Self::BattleRoyaleLeave),
+            ["battle-royale", "admin", "register"] => Ok(Self::BattleRoyaleAdminRegister(
+                battle_royale::admin_register::parse(&options)?,
             )),
-            "battle-royale-unregister" => Ok(Self::BattleRoyaleUnregister),
-            "battle-royale-join" => {
-                Ok(Self::BattleRoyaleJoin(battle_royale_join::parse(&options)?))
-            }
-            "battle-royale-leave" => Ok(Self::BattleRoyaleLeave),
+            ["battle-royale", "admin", "unregister"] => Ok(Self::BattleRoyaleAdminUnregister),
             #[cfg(debug_assertions)]
-            "battle-royale-test-join" => Ok(Self::BattleRoyaleTestJoin(
-                battle_royale_test_join::parse(&options)?,
+            ["battle-royale", "debug", "join"] => Ok(Self::BattleRoyaleDebugJoin(
+                battle_royale::debug_join::parse(&options)?,
             )),
             #[cfg(debug_assertions)]
-            "battle-royale-test-clear" => Ok(Self::BattleRoyaleTestClear),
+            ["battle-royale", "debug", "clear"] => Ok(Self::BattleRoyaleDebugClear),
             #[cfg(debug_assertions)]
-            "battle-royale-finish" => Ok(Self::BattleRoyaleFinish),
-            name => Err(ParseError::UnknownCommand(name.to_string())),
+            ["battle-royale", "debug", "finish"] => Ok(Self::BattleRoyaleDebugFinish),
+            segments => Err(ParseError::UnknownCommand(segments.join(" "))),
         }
     }
 
@@ -138,29 +129,8 @@ impl Command {
                 )
                 .await
             }
-            Self::BattleRoyaleRegister(arguments) => {
-                battle_royale_register::run(
-                    &dependencies.register_battle_royale_venue_use_case,
-                    &dependencies.battle_royale_announcer,
-                    &dependencies.fluent_proxy,
-                    context,
-                    interaction,
-                    arguments,
-                )
-                .await
-            }
-            Self::BattleRoyaleUnregister => {
-                battle_royale_unregister::run(
-                    &dependencies.unregister_battle_royale_venue_use_case,
-                    &dependencies.battle_royale_announcer,
-                    &dependencies.fluent_proxy,
-                    context,
-                    interaction,
-                )
-                .await
-            }
             Self::BattleRoyaleJoin(arguments) => {
-                battle_royale_join::run(
+                battle_royale::join::run(
                     &dependencies.join_battle_royale_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -171,7 +141,7 @@ impl Command {
                 .await
             }
             Self::BattleRoyaleLeave => {
-                battle_royale_leave::run(
+                battle_royale::leave::run(
                     &dependencies.leave_battle_royale_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -180,9 +150,30 @@ impl Command {
                 )
                 .await
             }
+            Self::BattleRoyaleAdminRegister(arguments) => {
+                battle_royale::admin_register::run(
+                    &dependencies.register_battle_royale_venue_use_case,
+                    &dependencies.battle_royale_announcer,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                    arguments,
+                )
+                .await
+            }
+            Self::BattleRoyaleAdminUnregister => {
+                battle_royale::admin_unregister::run(
+                    &dependencies.unregister_battle_royale_venue_use_case,
+                    &dependencies.battle_royale_announcer,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                )
+                .await
+            }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleTestJoin(arguments) => {
-                battle_royale_test_join::run(
+            Self::BattleRoyaleDebugJoin(arguments) => {
+                battle_royale::debug_join::run(
                     &dependencies.join_battle_royale_for_test_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -193,8 +184,8 @@ impl Command {
                 .await
             }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleTestClear => {
-                battle_royale_test_clear::run(
+            Self::BattleRoyaleDebugClear => {
+                battle_royale::debug_clear::run(
                     &dependencies.clear_battle_royale_test_combatants_use_case,
                     &dependencies.fluent_proxy,
                     context,
@@ -203,8 +194,8 @@ impl Command {
                 .await
             }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleFinish => {
-                battle_royale_finish::run(
+            Self::BattleRoyaleDebugFinish => {
+                battle_royale::debug_finish::run(
                     &dependencies.finish_battle_royales_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -218,10 +209,7 @@ impl Command {
 }
 
 pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
-    // Fighting a round out by hand and filling a roster with stand-ins are there to try the battle
-    // royale out, so a released bot never offers them
-    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
-    let mut specifications = vec![
+    vec![
         ping::specification(&dependencies.fluent_proxy),
         choices::specification(&dependencies.fluent_proxy),
         ai_image::specification(&dependencies.fluent_proxy),
@@ -235,20 +223,40 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
             dependencies.ai_chat_character_repository.as_ref(),
             &dependencies.fluent_proxy,
         ),
-        battle_royale_register::specification(&dependencies.fluent_proxy),
-        battle_royale_unregister::specification(&dependencies.fluent_proxy),
-        battle_royale_join::specification(&dependencies.fluent_proxy),
-        battle_royale_leave::specification(&dependencies.fluent_proxy),
-    ];
+        battle_royale::specification(&dependencies.fluent_proxy),
+    ]
+}
 
-    #[cfg(debug_assertions)]
-    specifications.extend(vec![
-        battle_royale_test_join::specification(&dependencies.fluent_proxy),
-        battle_royale_test_clear::specification(&dependencies.fluent_proxy),
-        battle_royale_finish::specification(&dependencies.fluent_proxy),
-    ]);
+/// Discord nests the options of a sub-command inside an option of its parent, so the invoked
+/// command is named by the path down that nesting.
+fn resolve_command_path(interaction: &CommandInteraction) -> (Vec<&str>, Vec<ResolvedOption<'_>>) {
+    let mut segments = vec![interaction.data.name.as_str()];
+    let mut options = interaction.data.options();
 
-    specifications
+    while let Some((name, nested_options)) = take_nested_command(&mut options) {
+        segments.push(name);
+        options = nested_options;
+    }
+
+    (segments, options)
+}
+
+fn take_nested_command<'a>(
+    options: &mut Vec<ResolvedOption<'a>>,
+) -> Option<(&'a str, Vec<ResolvedOption<'a>>)> {
+    let position = options.iter().position(|option| {
+        matches!(
+            option.value,
+            ResolvedValue::SubCommand(_) | ResolvedValue::SubCommandGroup(_)
+        )
+    })?;
+
+    let option = options.remove(position);
+    match option.value {
+        ResolvedValue::SubCommand(nested_options)
+        | ResolvedValue::SubCommandGroup(nested_options) => Some((option.name, nested_options)),
+        _ => None,
+    }
 }
 
 #[derive(thiserror::Error, Debug)]

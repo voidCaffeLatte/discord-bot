@@ -1,4 +1,5 @@
 use crate::presentation::battle_royale_announcer::{BattleRoyaleAnnouncer, ParticipationNotice};
+use crate::presentation::command::battle_royale;
 use crate::presentation::command::{CommandResult, ParseError};
 use crate::presentation::common::command_option_extractor::CommandOptionExtractor;
 use application::use_case::join_battle_royale_for_test_use_case;
@@ -8,8 +9,8 @@ use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::{BattleRoyale, CombatantRegistration};
 use fluent::fluent_args;
 use serenity::all::{
-    CommandInteraction, CommandOptionType, Context, CreateCommand, CreateCommandOption,
-    CreateInteractionResponseFollowup, Permissions, ResolvedOption,
+    CommandInteraction, CommandOptionType, Context, CreateCommandOption,
+    CreateInteractionResponseFollowup, ResolvedOption,
 };
 
 const MAX_TEST_NAME_LENGTH: u16 = 32;
@@ -35,12 +36,12 @@ pub fn parse(options: &[ResolvedOption<'_>]) -> Result<Arguments, ParseError> {
     })
 }
 
-pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
+pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOption {
     let name_option = CreateCommandOption::new(
         CommandOptionType::String,
         "name",
         fluent_proxy.get_message(
-            "battle-royale--command-option--test-name--description",
+            "battle-royale--command-option--debug-name--description",
             None,
         ),
     )
@@ -52,7 +53,7 @@ pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
         CommandOptionType::String,
         "character",
         fluent_proxy.get_message(
-            "battle-royale--command-option--test-character--description",
+            "battle-royale--command-option--debug-character--description",
             None,
         ),
     )
@@ -60,13 +61,13 @@ pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
     .min_length(1)
     .max_length(MAX_CHARACTER_PROFILE_LENGTH);
 
-    CreateCommand::new("battle-royale-test-join")
-        .description(
-            fluent_proxy.get_message("battle-royale--command--test-join--description", None),
-        )
-        .default_member_permissions(Permissions::ADMINISTRATOR)
-        .dm_permission(false)
-        .set_options(vec![name_option, character_option])
+    CreateCommandOption::new(
+        CommandOptionType::SubCommand,
+        "join",
+        fluent_proxy.get_message("battle-royale--command--debug-join--description", None),
+    )
+    .add_sub_option(name_option)
+    .add_sub_option(character_option)
 }
 
 pub async fn run(
@@ -78,6 +79,10 @@ pub async fn run(
     arguments: Arguments,
 ) -> CommandResult {
     interaction.defer_ephemeral(&context.http).await?;
+
+    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
+        return Ok(());
+    }
 
     let now = Utc::now();
 

@@ -5,13 +5,16 @@ use application::use_case::leave_battle_royale_use_case::LeaveBattleRoyaleUseCas
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
 use serenity::all::{
-    CommandInteraction, Context, CreateCommand, CreateInteractionResponseFollowup,
+    CommandInteraction, CommandOptionType, Context, CreateCommandOption,
+    CreateInteractionResponseFollowup,
 };
 
-pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
-    CreateCommand::new("battle-royale-leave")
-        .description(fluent_proxy.get_message("battle-royale--command--leave--description", None))
-        .dm_permission(false)
+pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOption {
+    CreateCommandOption::new(
+        CommandOptionType::SubCommand,
+        "leave",
+        fluent_proxy.get_message("battle-royale--command--leave--description", None),
+    )
 }
 
 pub async fn run(

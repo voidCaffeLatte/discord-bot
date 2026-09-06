@@ -1,4 +1,5 @@
 use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
+use crate::presentation::command::battle_royale;
 use crate::presentation::command::{CommandResult, ParseError};
 use crate::presentation::common::command_option_extractor::CommandOptionExtractor;
 use application::use_case::register_battle_royale_venue_use_case::RegisterBattleRoyaleVenueUseCase;
@@ -7,9 +8,8 @@ use common::fluent_proxy::FluentProxy;
 use domain::value_object::battle_royale::battle_schedule::BattleSchedule;
 use fluent::fluent_args;
 use serenity::all::{
-    ChannelId, ChannelType, CommandInteraction, CommandOptionType, Context, CreateCommand,
-    CreateCommandOption, CreateInteractionResponseFollowup, Mentionable, Permissions,
-    ResolvedOption,
+    ChannelId, ChannelType, CommandInteraction, CommandOptionType, Context, CreateCommandOption,
+    CreateInteractionResponseFollowup, Mentionable, ResolvedOption,
 };
 use tracing::info;
 
@@ -26,7 +26,7 @@ pub fn parse(options: &[ResolvedOption<'_>]) -> Result<Arguments, ParseError> {
     })
 }
 
-pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
+pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOption {
     let channel_option = CreateCommandOption::new(
         CommandOptionType::Channel,
         "channel",
@@ -35,13 +35,12 @@ pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
     .required(true)
     .channel_types(vec![ChannelType::Text]);
 
-    CreateCommand::new("battle-royale-register")
-        .description(
-            fluent_proxy.get_message("battle-royale--command--register--description", None),
-        )
-        .default_member_permissions(Permissions::ADMINISTRATOR)
-        .dm_permission(false)
-        .set_options(vec![channel_option])
+    CreateCommandOption::new(
+        CommandOptionType::SubCommand,
+        "register",
+        fluent_proxy.get_message("battle-royale--command--admin-register--description", None),
+    )
+    .add_sub_option(channel_option)
 }
 
 pub async fn run(
@@ -54,6 +53,10 @@ pub async fn run(
 ) -> CommandResult {
     // The registration concerns the guild as a whole, so it is never shown to the members
     interaction.defer_ephemeral(&context.http).await?;
+
+    if !battle_royale::ensure_administrator(fluent_proxy, context, interaction).await? {
+        return Ok(());
+    }
 
     let now = Utc::now();
 

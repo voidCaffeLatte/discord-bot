@@ -9,7 +9,7 @@ use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::{BattleRoyale, CombatantRegistration};
 use fluent::fluent_args;
 use serenity::all::{
-    CommandInteraction, CommandOptionType, Context, CreateCommand, CreateCommandOption,
+    CommandInteraction, CommandOptionType, Context, CreateCommandOption,
     CreateInteractionResponseFollowup, ResolvedOption,
 };
 
@@ -34,7 +34,7 @@ pub fn parse(options: &[ResolvedOption<'_>]) -> Result<Arguments, ParseError> {
     })
 }
 
-pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
+pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOption {
     let name_option = CreateCommandOption::new(
         CommandOptionType::String,
         "name",
@@ -56,10 +56,13 @@ pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
     .min_length(1)
     .max_length(MAX_CHARACTER_PROFILE_LENGTH);
 
-    CreateCommand::new("battle-royale-join")
-        .description(fluent_proxy.get_message("battle-royale--command--join--description", None))
-        .dm_permission(false)
-        .set_options(vec![name_option, character_option])
+    CreateCommandOption::new(
+        CommandOptionType::SubCommand,
+        "join",
+        fluent_proxy.get_message("battle-royale--command--join--description", None),
+    )
+    .add_sub_option(name_option)
+    .add_sub_option(character_option)
 }
 
 pub async fn run(
