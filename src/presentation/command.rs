@@ -18,6 +18,7 @@ pub mod random_you_tube_video;
 pub enum Command {
     Ping,
     Choices(choices::Arguments),
+    AIImage(ai_image::Arguments),
 }
 
 impl Command {
@@ -26,6 +27,7 @@ impl Command {
         match segments.as_slice() {
             ["ping"] => Ok(Self::Ping),
             ["choices"] => Ok(Self::Choices(choices::parse(invocation.options())?)),
+            ["ai-image"] => Ok(Self::AIImage(ai_image::parse(invocation.options())?)),
             _ => Err(ParseError::UnknownCommand(invocation.path())),
         }
     }
@@ -41,6 +43,16 @@ impl Command {
             Self::Choices(arguments) => {
                 choices::run(&dependencies.fluent_proxy, context, interaction, arguments).await
             }
+            Self::AIImage(arguments) => {
+                ai_image::run(
+                    &dependencies.generate_ai_image_use_case,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                    arguments,
+                )
+                .await
+            }
         }
     }
 }
@@ -49,6 +61,7 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
     vec![
         ping::specification(&dependencies.fluent_proxy),
         choices::specification(&dependencies.fluent_proxy),
+        ai_image::specification(&dependencies.fluent_proxy),
     ]
 }
 

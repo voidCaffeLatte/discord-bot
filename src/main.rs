@@ -168,6 +168,7 @@ async fn main() {
 
     let dependencies = Arc::new(Dependencies {
         fluent_proxy: fluent_proxy.clone(),
+        generate_ai_image_use_case,
     });
 
     let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
@@ -183,10 +184,6 @@ async fn main() {
         )),
         Box::new(command::random_you_tube_video::Factory::new(
             get_random_you_tube_video_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::ai_image::Factory::new(
-            generate_ai_image_use_case.clone(),
             fluent_proxy.clone(),
         )),
         Box::new(command::random_twitch_clip::Factory::new(
