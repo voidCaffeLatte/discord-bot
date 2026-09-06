@@ -282,18 +282,12 @@ impl EventHandler for Handler {
 
                 let user_id = command_interaction.user.id.to_string();
                 if !self.running_users.insert(user_id.clone()) {
-                    let error_message = CreateInteractionResponseMessage::new().content(
-                        self.dependencies
-                            .fluent_proxy
-                            .get_message("common--error--already-running-command", None),
-                    );
-                    command_interaction
-                        .create_response(
-                            &context.http,
-                            CreateInteractionResponse::Message(error_message),
-                        )
-                        .await
-                        .unwrap(); // TODO: Handle error
+                    self.report_command_error(
+                        &context,
+                        &command_interaction,
+                        "common--error--already-running-command",
+                    )
+                    .await;
                     return;
                 }
 
