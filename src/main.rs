@@ -1,6 +1,5 @@
 use crate::presentation::command;
 use crate::presentation::command::ParseError;
-use crate::presentation::command::invocation::CommandInvocation;
 use crate::presentation::dependencies::Dependencies;
 use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
@@ -251,8 +250,7 @@ impl EventHandler for Handler {
                     return;
                 };
 
-                let invocation = CommandInvocation::new(&command_interaction);
-                let command = match command::Command::parse(&invocation) {
+                let command = match command::Command::parse(&command_interaction) {
                     Ok(command) => command,
                     Err(ParseError::UnknownCommand(path)) => {
                         error!("No command is registered for \"{}\".", path);
@@ -267,8 +265,7 @@ impl EventHandler for Handler {
                     Err(error) => {
                         warn!(
                             "Failed to parse the options of \"{}\": {:?}",
-                            invocation.path(),
-                            error
+                            command_interaction.data.name, error
                         );
                         self.report_command_error(
                             &context,

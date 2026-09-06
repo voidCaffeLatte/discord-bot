@@ -1,4 +1,3 @@
-use crate::presentation::command::invocation::CommandInvocation;
 use crate::presentation::common::command_option_extractor;
 use crate::presentation::dependencies::Dependencies;
 use serenity::all::{CommandInteraction, Context};
@@ -8,7 +7,6 @@ pub mod ai_chat;
 pub mod ai_conversation;
 pub mod ai_image;
 pub mod choices;
-pub mod invocation;
 pub mod ping;
 pub mod random_twitch_clip;
 pub mod random_you_tube_video;
@@ -25,23 +23,21 @@ pub enum Command {
 }
 
 impl Command {
-    pub fn parse(invocation: &CommandInvocation<'_>) -> Result<Self, ParseError> {
-        let segments = invocation.segments();
-        match segments.as_slice() {
-            ["ping"] => Ok(Self::Ping),
-            ["choices"] => Ok(Self::Choices(choices::parse(invocation.options())?)),
-            ["ai-image"] => Ok(Self::AIImage(ai_image::parse(invocation.options())?)),
-            ["random-twitch-clip"] => Ok(Self::RandomTwitchClip(random_twitch_clip::parse(
-                invocation.options(),
+    pub fn parse(interaction: &CommandInteraction) -> Result<Self, ParseError> {
+        let options = interaction.data.options();
+        match interaction.data.name.as_str() {
+            "ping" => Ok(Self::Ping),
+            "choices" => Ok(Self::Choices(choices::parse(&options)?)),
+            "ai-image" => Ok(Self::AIImage(ai_image::parse(&options)?)),
+            "random-twitch-clip" => {
+                Ok(Self::RandomTwitchClip(random_twitch_clip::parse(&options)?))
+            }
+            "random-youtube-video" => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
+                &options,
             )?)),
-            ["random-youtube-video"] => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
-                invocation.options(),
-            )?)),
-            ["ai-chat"] => Ok(Self::AIChat(ai_chat::parse(invocation.options())?)),
-            ["ai-conversation"] => Ok(Self::AIConversation(ai_conversation::parse(
-                invocation.options(),
-            )?)),
-            _ => Err(ParseError::UnknownCommand(invocation.path())),
+            "ai-chat" => Ok(Self::AIChat(ai_chat::parse(&options)?)),
+            "ai-conversation" => Ok(Self::AIConversation(ai_conversation::parse(&options)?)),
+            name => Err(ParseError::UnknownCommand(name.to_string())),
         }
     }
 
