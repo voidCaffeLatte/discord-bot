@@ -5,6 +5,9 @@ common--error--unexpected-error-occurred =
 common--error--already-running-command =
     他のコマンドを実行中です。
     しばらく時間をおいてから再度実行してください。
+common--error--invalid-command-option =
+    コマンドの引数を解釈できませんでした。
+    入力内容を確認してから再度実行してください。
 
 random-twitch-clip--command--description = 指定したチャンネルのクリップの中からランダムに取得する
 random-twitch-clip--command-option--user-id--description = ユーザー ID ("https://www.twitch.tv/<ユーザー ID>")

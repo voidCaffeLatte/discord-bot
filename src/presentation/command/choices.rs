@@ -1,147 +1,126 @@
-use crate::presentation::command::{CommandFactory, CommandResult, CommandRunner};
+use crate::presentation::command::{CommandResult, ParseError};
+use crate::presentation::common::command_option_extractor;
 use crate::presentation::common::command_option_extractor::CommandOptionExtractor;
-use async_trait::async_trait;
 use common::fluent_proxy::FluentProxy;
 use fluent::fluent_args;
 use rand::prelude::IndexedRandom;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateCommand, CreateCommandOption,
-    CreateInteractionResponseFollowup,
+    CreateInteractionResponseFollowup, ResolvedOption,
 };
-use std::sync::Arc;
 
-pub struct Choices {
-    fluent_proxy: Arc<FluentProxy>,
+const MAX_COUNT: u64 = 10;
+
+pub struct Arguments {
+    choices: Vec<String>,
+    count: usize,
 }
 
-impl Choices {
-    const MAX_COUNT: u64 = 10;
+pub fn parse(options: &[ResolvedOption<'_>]) -> Result<Arguments, ParseError> {
+    let command_option_extractor = CommandOptionExtractor::new(options);
 
-    pub fn new(fluent_proxy: Arc<FluentProxy>) -> Self {
-        Self { fluent_proxy }
-    }
+    let choices = (1..=MAX_COUNT)
+        .map(|index| format!("choice-{}", index))
+        .filter_map(|key| command_option_extractor.get_string(&key).ok())
+        .map(str::to_string)
+        .collect();
+
+    let count = match command_option_extractor.get_integer("count") {
+        Ok(count) => usize::try_from(count).map_err(|_| ParseError::OutOfRange("count"))?,
+        Err(command_option_extractor::Error::OptionNotFound(_)) => 1,
+        Err(error) => return Err(error.into()),
+    };
+
+    Ok(Arguments { choices, count })
 }
 
-#[async_trait]
-impl CommandRunner for Choices {
-    async fn run(&self, context: &Context, interaction: &CommandInteraction) -> CommandResult {
-        interaction.defer(&context.http).await?;
+pub fn specification(fluent_proxy: &FluentProxy) -> CreateCommand {
+    let mut command_options: Vec<CreateCommandOption> = (1..=MAX_COUNT)
+        .map(|index| {
+            let fluent_args = fluent_args![
+                "index" => index,
+            ];
+            let command_option_description = fluent_proxy.get_message(
+                "choices--command-option--choice--description",
+                Some(&fluent_args),
+            );
 
-        let options = interaction.data.options();
-        let command_option_extractor = CommandOptionExtractor::new(&options);
+            let command_option = CreateCommandOption::new(
+                CommandOptionType::String,
+                format!("choice-{}", index),
+                command_option_description,
+            );
 
-        let choices = (1..=Self::MAX_COUNT)
-            .map(|index| format!("choice-{}", index))
-            .filter_map(|key| command_option_extractor.get_string(&key).ok())
-            .collect::<Vec<_>>();
-        let count: usize = command_option_extractor
-            .get_integer("count")
-            .unwrap_or(1)
-            .try_into()?;
+            command_option
+                .required(index <= 2)
+                .min_length(1)
+                .max_length(100)
+        })
+        .collect();
 
-        let selected_choices: Vec<_> = choices.sample(&mut rand::rng(), count).collect();
+    let command_description =
+        fluent_proxy.get_message("choices--command-option--count--description", None);
+    command_options.push(
+        CreateCommandOption::new(CommandOptionType::Integer, "count", command_description)
+            .required(false)
+            .min_int_value(1)
+            .max_int_value(MAX_COUNT - 1),
+    );
 
-        let original_choices_message = choices
-            .iter()
-            .map(|choice| {
-                let fluent_args = fluent_args![
-                    "choice" => *choice
-                ];
-                self.fluent_proxy
-                    .get_message("choices--response--choice", Some(&fluent_args))
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        let selected_choices_message = selected_choices
-            .iter()
-            .map(|choice| {
-                let fluent_args = fluent_args![
-                    "choice" => **choice
-                ];
-                self.fluent_proxy
-                    .get_message("choices--response--choice", Some(&fluent_args))
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        let fluent_args = fluent_args![
-            "original-choices" => original_choices_message,
-            "selected-choices" => selected_choices_message
-        ];
-        let response_message = self
-            .fluent_proxy
-            .get_message("choices--response--body", Some(&fluent_args));
-
-        interaction
-            .create_followup(
-                &context.http,
-                CreateInteractionResponseFollowup::new().content(response_message),
-            )
-            .await?;
-
-        Ok(())
-    }
+    let command_description = fluent_proxy.get_message("choices--command--description", None);
+    CreateCommand::new("choices")
+        .description(command_description)
+        .set_options(command_options)
 }
 
-pub struct Factory {
-    fluent_proxy: Arc<FluentProxy>,
-}
+pub async fn run(
+    fluent_proxy: &FluentProxy,
+    context: &Context,
+    interaction: &CommandInteraction,
+    arguments: Arguments,
+) -> CommandResult {
+    interaction.defer(&context.http).await?;
 
-impl Factory {
-    pub fn new(fluent_proxy: Arc<FluentProxy>) -> Self {
-        Self { fluent_proxy }
-    }
-}
+    let selected_choices: Vec<_> = arguments
+        .choices
+        .sample(&mut rand::rng(), arguments.count)
+        .collect();
 
-impl CommandFactory for Factory {
-    fn command_name(&self) -> String {
-        "choices".to_string()
-    }
+    let original_choices_message = arguments
+        .choices
+        .iter()
+        .map(|choice| {
+            let fluent_args = fluent_args![
+                "choice" => choice.as_str()
+            ];
+            fluent_proxy.get_message("choices--response--choice", Some(&fluent_args))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
 
-    fn command_specification(&self) -> CreateCommand {
-        let mut command_options: Vec<CreateCommandOption> = (1..=Choices::MAX_COUNT)
-            .map(|index| {
-                let fluent_args = fluent_args![
-                    "index" => index,
-                ];
-                let command_option_description = self.fluent_proxy.get_message(
-                    "choices--command-option--choice--description",
-                    Some(&fluent_args),
-                );
+    let selected_choices_message = selected_choices
+        .iter()
+        .map(|choice| {
+            let fluent_args = fluent_args![
+                "choice" => choice.as_str()
+            ];
+            fluent_proxy.get_message("choices--response--choice", Some(&fluent_args))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
 
-                let command_option = CreateCommandOption::new(
-                    CommandOptionType::String,
-                    format!("choice-{}", index),
-                    command_option_description,
-                );
+    let fluent_args = fluent_args![
+        "original-choices" => original_choices_message,
+        "selected-choices" => selected_choices_message
+    ];
+    let response_message = fluent_proxy.get_message("choices--response--body", Some(&fluent_args));
 
-                command_option
-                    .required(index <= 2)
-                    .min_length(1)
-                    .max_length(100)
-            })
-            .collect();
+    interaction
+        .create_followup(
+            &context.http,
+            CreateInteractionResponseFollowup::new().content(response_message),
+        )
+        .await?;
 
-        let command_description = self
-            .fluent_proxy
-            .get_message("choices--command-option--count--description", None);
-        command_options.push(
-            CreateCommandOption::new(CommandOptionType::Integer, "count", command_description)
-                .required(false)
-                .min_int_value(1)
-                .max_int_value(Choices::MAX_COUNT - 1),
-        );
-
-        let command_description = self
-            .fluent_proxy
-            .get_message("choices--command--description", None);
-        CreateCommand::new(self.command_name())
-            .description(command_description)
-            .set_options(command_options)
-    }
-
-    fn create(&self) -> Box<dyn CommandRunner + Send + Sync> {
-        Box::new(Choices::new(self.fluent_proxy.clone()))
-    }
+    Ok(())
 }

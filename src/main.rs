@@ -1,6 +1,7 @@
 use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
 use crate::presentation::command;
-use crate::presentation::command::CommandFactory;
+use crate::presentation::command::ParseError;
+use crate::presentation::dependencies::Dependencies;
 use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
 use crate::presentation::webhook_logger::WebhookLogger;
@@ -37,8 +38,9 @@ use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBatt
 use infrastructure::repository::in_memory_battle_royale_venue_repository::InMemoryBattleRoyaleVenueRepository;
 use infrastructure::repository::in_memory_image_generation_activity_repository::InMemoryImageGenerationActivityRepository;
 use serenity::all::{
-    Command, Context, CreateInteractionResponse, CreateInteractionResponseFollowup,
-    CreateInteractionResponseMessage, EventHandler, GatewayIntents, Interaction, Ready,
+    Command, CommandInteraction, Context, CreateInteractionResponse,
+    CreateInteractionResponseFollowup, CreateInteractionResponseMessage, EventHandler,
+    GatewayIntents, Interaction, Ready,
 };
 use serenity::{Client, async_trait};
 use std::collections::HashMap;
@@ -235,81 +237,28 @@ async fn main() {
     let token = std::env::var("DISCORD_TOKEN").unwrap();
     let intents = GatewayIntents::GUILD_MESSAGES | GatewayIntents::DIRECT_MESSAGES;
 
-    // Only the debug-only commands appended below ever mutate this
-    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
-    let mut command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
-        Box::new(command::ping::Factory::new(fluent_proxy.clone())),
-        Box::new(command::choices::Factory::new(fluent_proxy.clone())),
-        Box::new(command::ai_chat::Factory::new(
-            ai_chat_character_repository.clone(),
-            chat_ai_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::ai_conversation::Factory::new(
-            ai_chat_character_repository.clone(),
-            chat_ai_characters_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::random_you_tube_video::Factory::new(
-            get_random_you_tube_video_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::ai_image::Factory::new(
-            generate_ai_image_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::random_twitch_clip::Factory::new(
-            get_random_twitch_clip_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_register::Factory::new(
-            register_battle_royale_venue_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_unregister::Factory::new(
-            unregister_battle_royale_venue_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_join::Factory::new(
-            join_battle_royale_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_leave::Factory::new(
-            leave_battle_royale_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-    ];
+    let dependencies = Arc::new(Dependencies {
+        fluent_proxy: fluent_proxy.clone(),
+        ai_chat_character_repository: ai_chat_character_repository.clone(),
+        chat_ai_use_case,
+        chat_ai_characters_use_case,
+        generate_ai_image_use_case,
+        get_random_twitch_clip_use_case,
+        get_random_you_tube_video_use_case,
+        battle_royale_announcer: battle_royale_announcer.clone(),
+        register_battle_royale_venue_use_case,
+        unregister_battle_royale_venue_use_case,
+        join_battle_royale_use_case,
+        leave_battle_royale_use_case,
+        #[cfg(debug_assertions)]
+        join_battle_royale_for_test_use_case,
+        #[cfg(debug_assertions)]
+        clear_battle_royale_test_combatants_use_case,
+        #[cfg(debug_assertions)]
+        finish_battle_royales_use_case: finish_battle_royales_use_case.clone(),
+    });
 
-    // Fighting a round out by hand and filling a roster with stand-ins are there to try the battle
-    // royale out, so a released bot never offers them
-    #[cfg(debug_assertions)]
-    command_factories.extend::<Vec<Box<dyn CommandFactory + Send + Sync>>>(vec![
-        Box::new(command::battle_royale_finish::Factory::new(
-            finish_battle_royales_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_test_join::Factory::new(
-            join_battle_royale_for_test_use_case.clone(),
-            battle_royale_announcer.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::battle_royale_test_clear::Factory::new(
-            clear_battle_royale_test_combatants_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-    ]);
-
-    // Setup command and modal routes
-
-    let command_factories = command_factories
-        .into_iter()
-        .map(|factory| (factory.command_name(), factory))
-        .collect::<HashMap<_, _>>();
+    // Setup modal routes
 
     let modal_interaction_factories: Vec<Box<dyn ModalInteractionFactory + Send + Sync>> = vec![];
 
@@ -321,11 +270,10 @@ async fn main() {
     // Run discord bot
 
     let handler = Handler::new(
-        command_factories,
+        dependencies,
         modal_interaction_factories,
         battle_royale_scheduler,
         webhook_logger,
-        fluent_proxy.clone(),
     );
     let mut client = Client::builder(&token, intents)
         .event_handler(handler)
@@ -338,34 +286,31 @@ async fn main() {
 }
 
 struct Handler {
-    command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
+    dependencies: Arc<Dependencies>,
     modal_interaction_factories: HashMap<String, Box<dyn ModalInteractionFactory + Send + Sync>>,
     running_users: DashSet<String>,
     battle_royale_scheduler: Arc<BattleRoyaleScheduler>,
     is_battle_royale_scheduler_started: AtomicBool,
     webhook_logger: Option<Arc<WebhookLogger>>,
-    fluent_proxy: Arc<FluentProxy>,
 }
 
 impl Handler {
     fn new(
-        command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
+        dependencies: Arc<Dependencies>,
         modal_interaction_factories: HashMap<
             String,
             Box<dyn ModalInteractionFactory + Send + Sync>,
         >,
         battle_royale_scheduler: Arc<BattleRoyaleScheduler>,
         webhook_logger: Option<Arc<WebhookLogger>>,
-        fluent_proxy: Arc<FluentProxy>,
     ) -> Self {
         Self {
-            command_factories,
+            dependencies,
             modal_interaction_factories,
             running_users: DashSet::new(),
             battle_royale_scheduler,
             is_battle_royale_scheduler_started: AtomicBool::new(false),
             webhook_logger,
-            fluent_proxy,
         }
     }
 }
@@ -374,11 +319,7 @@ impl Handler {
 impl EventHandler for Handler {
     async fn ready(&self, context: Context, ready: Ready) {
         info!("Registering all commands...");
-        let command_specifications = self
-            .command_factories
-            .values()
-            .map(|factory| factory.command_specification())
-            .collect();
+        let command_specifications = command::specifications(&self.dependencies);
         Command::set_global_commands(&context.http, command_specifications)
             .await
             .expect("Failed to update global commands.");
@@ -405,35 +346,56 @@ impl EventHandler for Handler {
                     return;
                 };
 
-                let command_name = command_interaction.data.name.clone();
-                if let Some(command_factory) = self.command_factories.get(command_name.as_str()) {
-                    let user_id = command_interaction.user.id.to_string();
-                    if !self.running_users.insert(user_id.clone()) {
-                        let error_message = CreateInteractionResponseMessage::new().content(
-                            self.fluent_proxy
-                                .get_message("common--error--already-running-command", None),
-                        );
-                        command_interaction
-                            .create_response(
-                                &context.http,
-                                CreateInteractionResponse::Message(error_message),
-                            )
-                            .await
-                            .unwrap(); // TODO: Handle error
+                let command = match command::Command::parse(&command_interaction) {
+                    Ok(command) => command,
+                    Err(ParseError::UnknownCommand(path)) => {
+                        error!("No command is registered for \"{}\".", path);
+                        self.report_command_error(
+                            &context,
+                            &command_interaction,
+                            "common--error--unexpected-error-occurred",
+                        )
+                        .await;
                         return;
                     }
-
-                    let command = command_factory.create();
-                    if let Err(error) = command.run(&context, &command_interaction).await {
-                        self.report_interaction_error(&context, &command_interaction, error)
-                            .await;
+                    Err(error) => {
+                        warn!(
+                            "Failed to parse the options of \"{}\": {:?}",
+                            command_interaction.data.name, error
+                        );
+                        self.report_command_error(
+                            &context,
+                            &command_interaction,
+                            "common--error--invalid-command-option",
+                        )
+                        .await;
+                        return;
                     }
+                };
 
-                    // Add 1-second cooldown for every command execution
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-
-                    let _ = self.running_users.remove(&user_id);
+                let user_id = command_interaction.user.id.to_string();
+                if !self.running_users.insert(user_id.clone()) {
+                    self.report_command_error(
+                        &context,
+                        &command_interaction,
+                        "common--error--already-running-command",
+                    )
+                    .await;
+                    return;
                 }
+
+                let command_result = command
+                    .run(&self.dependencies, &context, &command_interaction)
+                    .await;
+                if let Err(error) = command_result {
+                    self.report_interaction_error(&context, &command_interaction, error)
+                        .await;
+                }
+
+                // Add 1-second cooldown for every command execution
+                tokio::time::sleep(Duration::from_secs(1)).await;
+
+                let _ = self.running_users.remove(&user_id);
             }
             Interaction::Modal(interaction) => {
                 if interaction.user.bot {
@@ -457,6 +419,25 @@ impl EventHandler for Handler {
 }
 
 impl Handler {
+    async fn report_command_error(
+        &self,
+        context: &Context,
+        interaction: &CommandInteraction,
+        message_id: &str,
+    ) {
+        let error_message = CreateInteractionResponseMessage::new()
+            .content(self.dependencies.fluent_proxy.get_message(message_id, None));
+        if let Err(error) = interaction
+            .create_response(
+                &context.http,
+                CreateInteractionResponse::Message(error_message),
+            )
+            .await
+        {
+            error!("Failed to send error response message: {:?}", error);
+        }
+    }
+
     async fn report_interaction_error<I: Followupable + Sync>(
         &self,
         context: &Context,
@@ -470,7 +451,8 @@ impl Handler {
         }
 
         let followup = CreateInteractionResponseFollowup::new().content(
-            self.fluent_proxy
+            self.dependencies
+                .fluent_proxy
                 .get_message("common--error--unexpected-error-occurred", None),
         );
         if let Err(followup_error) = interaction.send_followup(context, followup).await {
