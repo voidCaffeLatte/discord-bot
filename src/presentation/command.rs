@@ -20,6 +20,7 @@ pub enum Command {
     Choices(choices::Arguments),
     AIImage(ai_image::Arguments),
     RandomTwitchClip(random_twitch_clip::Arguments),
+    RandomYouTubeVideo(random_you_tube_video::Arguments),
 }
 
 impl Command {
@@ -30,6 +31,9 @@ impl Command {
             ["choices"] => Ok(Self::Choices(choices::parse(invocation.options())?)),
             ["ai-image"] => Ok(Self::AIImage(ai_image::parse(invocation.options())?)),
             ["random-twitch-clip"] => Ok(Self::RandomTwitchClip(random_twitch_clip::parse(
+                invocation.options(),
+            )?)),
+            ["random-youtube-video"] => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
                 invocation.options(),
             )?)),
             _ => Err(ParseError::UnknownCommand(invocation.path())),
@@ -67,6 +71,16 @@ impl Command {
                 )
                 .await
             }
+            Self::RandomYouTubeVideo(arguments) => {
+                random_you_tube_video::run(
+                    &dependencies.get_random_you_tube_video_use_case,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                    arguments,
+                )
+                .await
+            }
         }
     }
 }
@@ -77,6 +91,7 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
         choices::specification(&dependencies.fluent_proxy),
         ai_image::specification(&dependencies.fluent_proxy),
         random_twitch_clip::specification(&dependencies.fluent_proxy),
+        random_you_tube_video::specification(&dependencies.fluent_proxy),
     ]
 }
 

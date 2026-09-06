@@ -170,6 +170,7 @@ async fn main() {
         fluent_proxy: fluent_proxy.clone(),
         generate_ai_image_use_case,
         get_random_twitch_clip_use_case,
+        get_random_you_tube_video_use_case,
     });
 
     let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
@@ -181,10 +182,6 @@ async fn main() {
         Box::new(command::ai_conversation::Factory::new(
             ai_chat_character_repository.clone(),
             chat_ai_characters_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::random_you_tube_video::Factory::new(
-            get_random_you_tube_video_use_case.clone(),
             fluent_proxy.clone(),
         )),
     ];
