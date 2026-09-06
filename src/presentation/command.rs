@@ -21,6 +21,7 @@ pub enum Command {
     AIImage(ai_image::Arguments),
     RandomTwitchClip(random_twitch_clip::Arguments),
     RandomYouTubeVideo(random_you_tube_video::Arguments),
+    AIChat(ai_chat::Arguments),
 }
 
 impl Command {
@@ -36,6 +37,7 @@ impl Command {
             ["random-youtube-video"] => Ok(Self::RandomYouTubeVideo(random_you_tube_video::parse(
                 invocation.options(),
             )?)),
+            ["ai-chat"] => Ok(Self::AIChat(ai_chat::parse(invocation.options())?)),
             _ => Err(ParseError::UnknownCommand(invocation.path())),
         }
     }
@@ -81,6 +83,16 @@ impl Command {
                 )
                 .await
             }
+            Self::AIChat(arguments) => {
+                ai_chat::run(
+                    &dependencies.chat_ai_use_case,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                    arguments,
+                )
+                .await
+            }
         }
     }
 }
@@ -92,6 +104,10 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
         ai_image::specification(&dependencies.fluent_proxy),
         random_twitch_clip::specification(&dependencies.fluent_proxy),
         random_you_tube_video::specification(&dependencies.fluent_proxy),
+        ai_chat::specification(
+            dependencies.ai_chat_character_repository.as_ref(),
+            &dependencies.fluent_proxy,
+        ),
     ]
 }
 

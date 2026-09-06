@@ -168,23 +168,19 @@ async fn main() {
 
     let dependencies = Arc::new(Dependencies {
         fluent_proxy: fluent_proxy.clone(),
+        ai_chat_character_repository: ai_chat_character_repository.clone(),
+        chat_ai_use_case,
         generate_ai_image_use_case,
         get_random_twitch_clip_use_case,
         get_random_you_tube_video_use_case,
     });
 
-    let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
-        Box::new(command::ai_chat::Factory::new(
-            ai_chat_character_repository.clone(),
-            chat_ai_use_case.clone(),
-            fluent_proxy.clone(),
-        )),
-        Box::new(command::ai_conversation::Factory::new(
+    let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> =
+        vec![Box::new(command::ai_conversation::Factory::new(
             ai_chat_character_repository.clone(),
             chat_ai_characters_use_case.clone(),
             fluent_proxy.clone(),
-        )),
-    ];
+        ))];
 
     // Setup command and modal routes
 
