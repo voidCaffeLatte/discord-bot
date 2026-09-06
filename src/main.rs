@@ -1,5 +1,7 @@
 use crate::presentation::command;
-use crate::presentation::command::CommandFactory;
+use crate::presentation::command::invocation::CommandInvocation;
+use crate::presentation::command::{CommandFactory, ParseError};
+use crate::presentation::dependencies::Dependencies;
 use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
 use crate::presentation::webhook_logger::WebhookLogger;
@@ -22,8 +24,9 @@ use infrastructure::repository::in_memory_ai_chat_character_repository::InMemory
 use infrastructure::repository::in_memory_ai_chat_history_repository::InMemoryAIChatHistoryRepository;
 use infrastructure::repository::in_memory_image_generation_activity_repository::InMemoryImageGenerationActivityRepository;
 use serenity::all::{
-    Command, Context, CreateInteractionResponse, CreateInteractionResponseFollowup,
-    CreateInteractionResponseMessage, EventHandler, GatewayIntents, Interaction, Ready,
+    Command, CommandInteraction, Context, CreateInteractionResponse,
+    CreateInteractionResponseFollowup, CreateInteractionResponseMessage, EventHandler,
+    GatewayIntents, Interaction, Ready,
 };
 use serenity::{Client, async_trait};
 use std::collections::HashMap;
@@ -163,8 +166,11 @@ async fn main() {
     let token = std::env::var("DISCORD_TOKEN").unwrap();
     let intents = GatewayIntents::GUILD_MESSAGES | GatewayIntents::DIRECT_MESSAGES;
 
+    let dependencies = Arc::new(Dependencies {
+        fluent_proxy: fluent_proxy.clone(),
+    });
+
     let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
-        Box::new(command::ping::Factory::new(fluent_proxy.clone())),
         Box::new(command::choices::Factory::new(fluent_proxy.clone())),
         Box::new(command::ai_chat::Factory::new(
             ai_chat_character_repository.clone(),
@@ -215,10 +221,10 @@ async fn main() {
     };
 
     let handler = Handler::new(
+        dependencies,
         command_factories,
         modal_interaction_factories,
         webhook_logger,
-        fluent_proxy.clone(),
     );
     let mut client = Client::builder(&token, intents)
         .event_handler(handler)
@@ -231,41 +237,51 @@ async fn main() {
 }
 
 struct Handler {
+    dependencies: Arc<Dependencies>,
     command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
     modal_interaction_factories: HashMap<String, Box<dyn ModalInteractionFactory + Send + Sync>>,
     running_users: DashSet<String>,
     webhook_logger: Option<WebhookLogger>,
-    fluent_proxy: Arc<FluentProxy>,
 }
 
 impl Handler {
     fn new(
+        dependencies: Arc<Dependencies>,
         command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
         modal_interaction_factories: HashMap<
             String,
             Box<dyn ModalInteractionFactory + Send + Sync>,
         >,
         webhook_logger: Option<WebhookLogger>,
-        fluent_proxy: Arc<FluentProxy>,
     ) -> Self {
         Self {
+            dependencies,
             command_factories,
             modal_interaction_factories,
             running_users: DashSet::new(),
             webhook_logger,
-            fluent_proxy,
         }
     }
+}
+
+/// How an interaction is executed while commands are being migrated to
+/// [`command::Command`].
+enum Execution<'a> {
+    Parsed(command::Command),
+    Factory(&'a (dyn CommandFactory + Send + Sync)),
 }
 
 #[async_trait]
 impl EventHandler for Handler {
     async fn ready(&self, context: Context, ready: Ready) {
         info!("Registering all commands...");
-        let command_specifications = self
-            .command_factories
-            .values()
-            .map(|factory| factory.command_specification())
+        let command_specifications = command::specifications(&self.dependencies)
+            .into_iter()
+            .chain(
+                self.command_factories
+                    .values()
+                    .map(|factory| factory.command_specification()),
+            )
             .collect();
         Command::set_global_commands(&context.http, command_specifications)
             .await
@@ -282,35 +298,66 @@ impl EventHandler for Handler {
                     return;
                 };
 
-                let command_name = command_interaction.data.name.clone();
-                if let Some(command_factory) = self.command_factories.get(command_name.as_str()) {
-                    let user_id = command_interaction.user.id.to_string();
-                    if !self.running_users.insert(user_id.clone()) {
-                        let error_message = CreateInteractionResponseMessage::new().content(
-                            self.fluent_proxy
-                                .get_message("common--error--already-running-command", None),
+                let invocation = CommandInvocation::new(&command_interaction);
+                let execution = match command::Command::parse(&invocation) {
+                    Ok(command) => Execution::Parsed(command),
+                    Err(ParseError::InvalidOption(error)) => {
+                        warn!(
+                            "Failed to parse the options of \"{}\": {:?}",
+                            invocation.path(),
+                            error
                         );
-                        command_interaction
-                            .create_response(
-                                &context.http,
-                                CreateInteractionResponse::Message(error_message),
-                            )
-                            .await
-                            .unwrap(); // TODO: Handle error
+                        self.report_invalid_command_option(&context, &command_interaction)
+                            .await;
                         return;
                     }
-
-                    let command = command_factory.create();
-                    if let Err(error) = command.run(&context, &command_interaction).await {
-                        self.report_interaction_error(&context, &command_interaction, error)
-                            .await;
+                    Err(ParseError::UnknownCommand(path)) => {
+                        match self.command_factories.get(path.as_str()) {
+                            Some(command_factory) => Execution::Factory(command_factory.as_ref()),
+                            None => return,
+                        }
                     }
+                };
 
-                    // Add 1-second cooldown for every command execution
-                    tokio::time::sleep(Duration::from_secs(1)).await;
-
-                    let _ = self.running_users.remove(&user_id);
+                let user_id = command_interaction.user.id.to_string();
+                if !self.running_users.insert(user_id.clone()) {
+                    let error_message = CreateInteractionResponseMessage::new().content(
+                        self.dependencies
+                            .fluent_proxy
+                            .get_message("common--error--already-running-command", None),
+                    );
+                    command_interaction
+                        .create_response(
+                            &context.http,
+                            CreateInteractionResponse::Message(error_message),
+                        )
+                        .await
+                        .unwrap(); // TODO: Handle error
+                    return;
                 }
+
+                let command_result = match execution {
+                    Execution::Parsed(command) => {
+                        command
+                            .run(&self.dependencies, &context, &command_interaction)
+                            .await
+                    }
+                    Execution::Factory(command_factory) => {
+                        command_factory
+                            .create()
+                            .run(&context, &command_interaction)
+                            .await
+                    }
+                };
+                if let Err(error) = command_result {
+                    self.report_interaction_error(&context, &command_interaction, error)
+                        .await;
+                }
+
+                // Add 1-second cooldown for every command execution
+                tokio::time::sleep(Duration::from_secs(1)).await;
+
+                let _ = self.running_users.remove(&user_id);
             }
             Interaction::Modal(interaction) => {
                 if interaction.user.bot {
@@ -334,6 +381,27 @@ impl EventHandler for Handler {
 }
 
 impl Handler {
+    async fn report_invalid_command_option(
+        &self,
+        context: &Context,
+        interaction: &CommandInteraction,
+    ) {
+        let error_message = CreateInteractionResponseMessage::new().content(
+            self.dependencies
+                .fluent_proxy
+                .get_message("common--error--invalid-command-option", None),
+        );
+        if let Err(error) = interaction
+            .create_response(
+                &context.http,
+                CreateInteractionResponse::Message(error_message),
+            )
+            .await
+        {
+            error!("Failed to send error response message: {:?}", error);
+        }
+    }
+
     async fn report_interaction_error<I: Followupable + Sync>(
         &self,
         context: &Context,
@@ -347,7 +415,8 @@ impl Handler {
         }
 
         let followup = CreateInteractionResponseFollowup::new().content(
-            self.fluent_proxy
+            self.dependencies
+                .fluent_proxy
                 .get_message("common--error--unexpected-error-occurred", None),
         );
         if let Err(followup_error) = interaction.send_followup(context, followup).await {
