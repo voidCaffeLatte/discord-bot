@@ -20,18 +20,13 @@ impl CloseBattleRoyaleUseCase {
     pub fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Result<UseCaseResult, Error> {
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
+            Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {
                 return Err(Error::NotRecruiting);
             }
         };
 
         battle_royale.close(at).map_err(|error| match error {
-            battle_royale::Error::AlreadyClosed => Error::AlreadyClosed,
-            // Closing never touches the roster, so neither a missing combatant nor a full roster
-            // can be reported here
-            battle_royale::Error::CombatantNotFound | battle_royale::Error::RosterFull => {
-                Error::NotRecruiting
-            }
+            battle_royale::CloseError::AlreadyClosed => Error::AlreadyClosed,
         })?;
 
         let use_case_result = UseCaseResult {

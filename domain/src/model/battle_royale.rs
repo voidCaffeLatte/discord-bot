@@ -44,9 +44,9 @@ impl BattleRoyale {
     pub fn register_combatant(
         &mut self,
         combatant: Combatant,
-    ) -> Result<CombatantRegistration, Error> {
+    ) -> Result<CombatantRegistration, RegisterCombatantError> {
         if self.is_closed(combatant.registered_at()) {
-            return Err(Error::AlreadyClosed);
+            return Err(RegisterCombatantError::AlreadyClosed);
         }
 
         let registered_index = self.combatants.iter().position(|registered_combatant| {
@@ -62,7 +62,7 @@ impl BattleRoyale {
                 // Rewriting a character leaves the roster the size it was, so only a newcomer can
                 // ever overfill it
                 if self.combatants.len() >= Self::MAXIMUM_COMBATANT_COUNT {
-                    return Err(Error::RosterFull);
+                    return Err(RegisterCombatantError::RosterFull);
                 }
 
                 self.combatants.push(combatant);
@@ -75,9 +75,9 @@ impl BattleRoyale {
         &mut self,
         participant_id: &str,
         at: &DateTime<Utc>,
-    ) -> Result<(), Error> {
+    ) -> Result<(), RemoveCombatantError> {
         if self.is_closed(at) {
-            return Err(Error::AlreadyClosed);
+            return Err(RemoveCombatantError::AlreadyClosed);
         }
 
         let registered_index = self
@@ -86,15 +86,18 @@ impl BattleRoyale {
             .position(|registered_combatant| {
                 registered_combatant.participant_id() == participant_id
             })
-            .ok_or(Error::CombatantNotFound)?;
+            .ok_or(RemoveCombatantError::CombatantNotFound)?;
         self.combatants.remove(registered_index);
 
         Ok(())
     }
 
-    pub fn remove_test_combatants(&mut self, at: &DateTime<Utc>) -> Result<usize, Error> {
+    pub fn remove_test_combatants(
+        &mut self,
+        at: &DateTime<Utc>,
+    ) -> Result<usize, RemoveTestCombatantsError> {
         if self.is_closed(at) {
-            return Err(Error::AlreadyClosed);
+            return Err(RemoveTestCombatantsError::AlreadyClosed);
         }
 
         let combatant_count = self.combatants.len();
@@ -106,9 +109,9 @@ impl BattleRoyale {
 
     /// Brings the battle forward to `at`, so that the round stops recruiting right away and is
     /// fought out by the next scheduled finish instead of at the hour it was opened towards.
-    pub fn close(&mut self, at: &DateTime<Utc>) -> Result<(), Error> {
+    pub fn close(&mut self, at: &DateTime<Utc>) -> Result<(), CloseError> {
         if self.is_closed(at) {
-            return Err(Error::AlreadyClosed);
+            return Err(CloseError::AlreadyClosed);
         }
 
         self.starts_at = *at;
@@ -163,15 +166,33 @@ pub enum CombatantRegistration {
 }
 
 #[derive(thiserror::Error, Debug)]
-pub enum Error {
+pub enum RegisterCombatantError {
+    #[error("battle royale is already closed")]
+    AlreadyClosed,
+
+    #[error("roster is full")]
+    RosterFull,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum RemoveCombatantError {
     #[error("battle royale is already closed")]
     AlreadyClosed,
 
     #[error("combatant is not entered")]
     CombatantNotFound,
+}
 
-    #[error("roster is full")]
-    RosterFull,
+#[derive(thiserror::Error, Debug)]
+pub enum RemoveTestCombatantsError {
+    #[error("battle royale is already closed")]
+    AlreadyClosed,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum CloseError {
+    #[error("battle royale is already closed")]
+    AlreadyClosed,
 }
 
 #[cfg(test)]
@@ -298,7 +319,7 @@ mod tests {
             .register_combatant(combatant("latecomer", "an archer", tokyo(21, 20)))
             .unwrap_err();
 
-        assert!(matches!(error, Error::RosterFull));
+        assert!(matches!(error, RegisterCombatantError::RosterFull));
         assert_eq!(
             battle_royale.combatants().len(),
             BattleRoyale::MAXIMUM_COMBATANT_COUNT
@@ -342,7 +363,7 @@ mod tests {
             .register_combatant(combatant("user1", "a swordsman", tokyo(22, 0)))
             .unwrap_err();
 
-        assert!(matches!(error, Error::AlreadyClosed));
+        assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
         assert!(battle_royale.combatants().is_empty());
     }
 
@@ -371,7 +392,7 @@ mod tests {
             .remove_combatant("user1", &tokyo(21, 30))
             .unwrap_err();
 
-        assert!(matches!(error, Error::CombatantNotFound));
+        assert!(matches!(error, RemoveCombatantError::CombatantNotFound));
     }
 
     #[test]
@@ -472,7 +493,7 @@ mod tests {
 
         let error = battle_royale.close(&tokyo(22, 30)).unwrap_err();
 
-        assert!(matches!(error, Error::AlreadyClosed));
+        assert!(matches!(error, CloseError::AlreadyClosed));
         assert_eq!(*battle_royale.starts_at(), tokyo(22, 0));
     }
 
@@ -485,7 +506,7 @@ mod tests {
             .register_combatant(combatant("user1", "a swordsman", tokyo(21, 40)))
             .unwrap_err();
 
-        assert!(matches!(error, Error::AlreadyClosed));
+        assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
     }
 
     #[test]
@@ -497,6 +518,6 @@ mod tests {
             .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
             .unwrap_err();
 
-        assert!(matches!(error, Error::AlreadyClosed));
+        assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
     }
 }

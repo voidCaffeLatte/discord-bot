@@ -1,5 +1,5 @@
 use application::repository::battle_royale_champion_repository::{
-    BattleRoyaleChampionRepository, Error,
+    BattleRoyaleChampionRepository, GetError, RemoveError,
 };
 use dashmap::DashMap;
 use domain::model::battle_royale_champion::BattleRoyaleChampion;
@@ -23,12 +23,12 @@ impl InMemoryBattleRoyaleChampionRepository {
 }
 
 impl BattleRoyaleChampionRepository for InMemoryBattleRoyaleChampionRepository {
-    fn get(&self, guild_id: &str) -> Result<BattleRoyaleChampion, Error> {
+    fn get(&self, guild_id: &str) -> Result<BattleRoyaleChampion, GetError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_champions
             .get(&guild_id)
             .map(|entry| entry.clone())
-            .ok_or(Error::EntryNotFound(guild_id))
+            .ok_or(GetError::EntryNotFound(guild_id))
     }
 
     fn set(&self, battle_royale_champion: BattleRoyaleChampion) {
@@ -38,11 +38,11 @@ impl BattleRoyaleChampionRepository for InMemoryBattleRoyaleChampionRepository {
         );
     }
 
-    fn remove(&self, guild_id: &str) -> Result<(), Error> {
+    fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_champions
             .remove(&guild_id)
             .map(|_| ())
-            .ok_or(Error::EntryNotFound(guild_id))
+            .ok_or(RemoveError::EntryNotFound(guild_id))
     }
 }

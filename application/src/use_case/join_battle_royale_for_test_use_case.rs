@@ -30,7 +30,7 @@ impl JoinBattleRoyaleForTestUseCase {
     ) -> Result<UseCaseResult, Error> {
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
+            Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {
                 return Err(Error::NotRecruiting);
             }
         };
@@ -41,9 +41,8 @@ impl JoinBattleRoyaleForTestUseCase {
             battle_royale
                 .register_combatant(combatant)
                 .map_err(|error| match error {
-                    battle_royale::Error::AlreadyClosed => Error::AlreadyClosed,
-                    battle_royale::Error::CombatantNotFound => Error::NotRecruiting,
-                    battle_royale::Error::RosterFull => Error::RosterFull,
+                    battle_royale::RegisterCombatantError::AlreadyClosed => Error::AlreadyClosed,
+                    battle_royale::RegisterCombatantError::RosterFull => Error::RosterFull,
                 })?;
 
         let use_case_result = UseCaseResult {

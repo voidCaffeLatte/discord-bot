@@ -27,14 +27,16 @@ impl UnregisterBattleRoyaleVenueUseCase {
         // Read the venue before removing it, so that the guild can still be told where the battle
         // royale used to be announced
         let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).map_err(
-            |battle_royale_venue_repository::Error::EntryNotFound(_)| Error::VenueNotFound,
+            |battle_royale_venue_repository::GetError::EntryNotFound(_)| Error::VenueNotFound,
         )?;
 
         self.battle_royale_venue_repository
             .remove(guild_id)
-            .map_err(|battle_royale_venue_repository::Error::EntryNotFound(_)| {
-                Error::VenueNotFound
-            })?;
+            .map_err(
+                |battle_royale_venue_repository::RemoveError::EntryNotFound(_)| {
+                    Error::VenueNotFound
+                },
+            )?;
 
         // Drop the round being held, and the combatants entered into it, so that it is never
         // announced to an unregistered channel

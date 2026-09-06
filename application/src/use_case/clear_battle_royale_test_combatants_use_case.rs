@@ -19,7 +19,7 @@ impl ClearBattleRoyaleTestCombatantsUseCase {
     pub fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Result<UseCaseResult, Error> {
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
+            Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {
                 return Err(Error::NotRecruiting);
             }
         };
@@ -28,10 +28,7 @@ impl ClearBattleRoyaleTestCombatantsUseCase {
             battle_royale
                 .remove_test_combatants(at)
                 .map_err(|error| match error {
-                    battle_royale::Error::AlreadyClosed => Error::AlreadyClosed,
-                    battle_royale::Error::CombatantNotFound => Error::NotRecruiting,
-                    // Clearing only ever frees slots, so a full roster cannot be reported here
-                    battle_royale::Error::RosterFull => Error::NotRecruiting,
+                    battle_royale::RemoveTestCombatantsError::AlreadyClosed => Error::AlreadyClosed,
                 })?;
 
         let use_case_result = UseCaseResult {

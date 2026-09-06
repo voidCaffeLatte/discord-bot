@@ -1,4 +1,6 @@
-use application::repository::battle_royale_repository::{BattleRoyaleRepository, Error};
+use application::repository::battle_royale_repository::{
+    BattleRoyaleRepository, GetByGuildIdError, GetError,
+};
 use dashmap::DashMap;
 use domain::model::battle_royale;
 use domain::model::battle_royale::BattleRoyale;
@@ -22,19 +24,19 @@ impl InMemoryBattleRoyaleRepository {
 }
 
 impl BattleRoyaleRepository for InMemoryBattleRoyaleRepository {
-    fn get(&self, id: &battle_royale::Id) -> Result<BattleRoyale, Error> {
+    fn get(&self, id: &battle_royale::Id) -> Result<BattleRoyale, GetError> {
         self.battle_royales
             .get(&id.0)
             .map(|entry| entry.clone())
-            .ok_or_else(|| Error::EntryNotFound(id.0.clone()))
+            .ok_or_else(|| GetError::EntryNotFound(id.0.clone()))
     }
 
-    fn get_by_guild_id(&self, guild_id: &str) -> Result<BattleRoyale, Error> {
+    fn get_by_guild_id(&self, guild_id: &str) -> Result<BattleRoyale, GetByGuildIdError> {
         self.battle_royales
             .iter()
             .find(|entry| entry.guild_id() == guild_id)
             .map(|entry| entry.clone())
-            .ok_or_else(|| Error::EntryNotFound(guild_id.to_string()))
+            .ok_or_else(|| GetByGuildIdError::EntryNotFound(guild_id.to_string()))
     }
 
     fn get_all(&self) -> Vec<BattleRoyale> {

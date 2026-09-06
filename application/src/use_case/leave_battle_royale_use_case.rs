@@ -23,7 +23,7 @@ impl LeaveBattleRoyaleUseCase {
     ) -> Result<UseCaseResult, Error> {
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
+            Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {
                 return Err(Error::NotRecruiting);
             }
         };
@@ -31,10 +31,8 @@ impl LeaveBattleRoyaleUseCase {
         battle_royale
             .remove_combatant(participant_id, at)
             .map_err(|error| match error {
-                battle_royale::Error::AlreadyClosed => Error::AlreadyClosed,
-                battle_royale::Error::CombatantNotFound => Error::CombatantNotFound,
-                // Leaving only ever frees a slot, so a full roster cannot be reported here
-                battle_royale::Error::RosterFull => Error::NotRecruiting,
+                battle_royale::RemoveCombatantError::AlreadyClosed => Error::AlreadyClosed,
+                battle_royale::RemoveCombatantError::CombatantNotFound => Error::CombatantNotFound,
             })?;
 
         let use_case_result = UseCaseResult {

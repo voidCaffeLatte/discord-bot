@@ -33,7 +33,7 @@ impl JoinBattleRoyaleUseCase {
     ) -> Result<UseCaseResult, Error> {
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
+            Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {
                 return Err(Error::NotRecruiting);
             }
         };
@@ -81,11 +81,10 @@ pub enum Error {
 }
 
 impl Error {
-    fn from_domain_error(error: battle_royale::Error) -> Self {
+    fn from_domain_error(error: battle_royale::RegisterCombatantError) -> Self {
         match error {
-            battle_royale::Error::AlreadyClosed => Self::AlreadyClosed,
-            battle_royale::Error::CombatantNotFound => Self::NotRecruiting,
-            battle_royale::Error::RosterFull => Self::RosterFull,
+            battle_royale::RegisterCombatantError::AlreadyClosed => Self::AlreadyClosed,
+            battle_royale::RegisterCombatantError::RosterFull => Self::RosterFull,
         }
     }
 }

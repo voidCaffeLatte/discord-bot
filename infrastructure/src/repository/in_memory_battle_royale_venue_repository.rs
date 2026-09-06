@@ -1,4 +1,6 @@
-use application::repository::battle_royale_venue_repository::{BattleRoyaleVenueRepository, Error};
+use application::repository::battle_royale_venue_repository::{
+    BattleRoyaleVenueRepository, GetError, RemoveError,
+};
 use dashmap::DashMap;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 
@@ -21,12 +23,12 @@ impl InMemoryBattleRoyaleVenueRepository {
 }
 
 impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
-    fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, Error> {
+    fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_venues
             .get(&guild_id)
             .map(|entry| entry.clone())
-            .ok_or(Error::EntryNotFound(guild_id))
+            .ok_or(GetError::EntryNotFound(guild_id))
     }
 
     fn get_all(&self) -> Vec<BattleRoyaleVenue> {
@@ -43,11 +45,11 @@ impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
         );
     }
 
-    fn remove(&self, guild_id: &str) -> Result<(), Error> {
+    fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_venues
             .remove(&guild_id)
             .map(|_| ())
-            .ok_or(Error::EntryNotFound(guild_id))
+            .ok_or(RemoveError::EntryNotFound(guild_id))
     }
 }
