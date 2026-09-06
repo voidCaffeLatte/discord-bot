@@ -1,8 +1,9 @@
-use crate::presentation::battle_royale_announcer::BattleRoyaleAnnouncer;
 use crate::presentation::command::CommandResult;
-use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
+use application::use_case::close_battle_royale_use_case;
+use application::use_case::close_battle_royale_use_case::CloseBattleRoyaleUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
+use fluent::fluent_args;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateCommandOption,
     CreateInteractionResponseFollowup,
@@ -16,16 +17,16 @@ pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOpt
     )
 }
 
-/// Closes the round being held and posts its battle without waiting for the battle to start.
+/// Closes the round being held without waiting for its battle hour, so that the scheduler fights
+/// it out on its next round of work.
 pub async fn run(
-    finish_battle_royales_use_case: &FinishBattleRoyalesUseCase,
-    battle_royale_announcer: &BattleRoyaleAnnouncer,
+    close_battle_royale_use_case: &CloseBattleRoyaleUseCase,
     fluent_proxy: &FluentProxy,
     context: &Context,
     interaction: &CommandInteraction,
 ) -> CommandResult {
-    // Generating the battle and posting it round by round takes a while, which the deferred
-    // reply covers
+    // The battle is posted by the scheduler, so only the administrator who asked for it is
+    // answered here
     interaction.defer_ephemeral(&context.http).await?;
 
     let Some(guild_id) = interaction.guild_id else {
@@ -39,39 +40,19 @@ pub async fn run(
         return Ok(());
     };
 
-    let finished_battle_royale = finish_battle_royales_use_case
-        .run_for_guild(&guild_id.to_string(), &Utc::now())
-        .await;
-    let finished_battle_royale = match finished_battle_royale {
-        Ok(finished_battle_royale) => finished_battle_royale,
-        Err(failure) => {
-            // Without a round there is no channel to apologise to, so only a generation
-            // failure is announced publicly
-            let Some(battle_royale) = failure.battle_royale else {
-                let error_message =
-                    fluent_proxy.get_message("battle-royale--error--not-held", None);
-                interaction
-                    .create_followup(
-                        &context.http,
-                        CreateInteractionResponseFollowup::new().content(error_message),
-                    )
-                    .await?;
-                return Ok(());
+    let use_case_result = close_battle_royale_use_case.run(&guild_id.to_string(), &Utc::now());
+    let use_case_result = match use_case_result {
+        Ok(use_case_result) => use_case_result,
+        Err(error) => {
+            let message_key = match error {
+                close_battle_royale_use_case::Error::NotRecruiting => {
+                    "battle-royale--error--not-recruiting"
+                }
+                close_battle_royale_use_case::Error::AlreadyClosed => {
+                    "battle-royale--error--already-closed"
+                }
             };
-
-            let context_message = format!(
-                "Failed to finish the battle royale in guild {}",
-                battle_royale.guild_id()
-            );
-            battle_royale_announcer
-                .report_error(&anyhow::Error::new(failure.error).context(context_message))
-                .await;
-            battle_royale_announcer
-                .announce_generation_failure(&context.http, battle_royale.announcement_channel_id())
-                .await;
-
-            let error_message =
-                fluent_proxy.get_message("battle-royale--result--generation-failed", None);
+            let error_message = fluent_proxy.get_message(message_key, None);
             interaction
                 .create_followup(
                     &context.http,
@@ -82,11 +63,14 @@ pub async fn run(
         }
     };
 
-    battle_royale_announcer
-        .announce_finish(&context.http, &finished_battle_royale)
-        .await;
+    let fluent_args = fluent_args![
+        "combatant-count" => use_case_result.combatant_count,
+    ];
+    let response_message = fluent_proxy.get_message(
+        "battle-royale--response--finish-scheduled",
+        Some(&fluent_args),
+    );
 
-    let response_message = fluent_proxy.get_message("battle-royale--response--finished", None);
     interaction
         .create_followup(
             &context.http,

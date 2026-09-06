@@ -18,7 +18,7 @@ debug--command--description = 動作確認用の操作
 debug--command--battle-royale--description = バトルロイヤルの動作確認
 debug--command--battle-royale-join--description = テスト用の参加者を 1 人登録する
 debug--command--battle-royale-clear--description = テスト用の参加者をすべて削除する
-debug--command--battle-royale-finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する
+debug--command--battle-royale-finish--description = 受付中のバトルロイヤルを今すぐ締め切り、結果発表を次回の定期処理に任せる
 
 random-twitch-clip--command--description = 指定したチャンネルのクリップの中からランダムに取得する
 random-twitch-clip--command-option--user-id--description = ユーザー ID ("https://www.twitch.tv/<ユーザー ID>")
@@ -173,7 +173,10 @@ battle-royale--response--character-updated =
 battle-royale--response--character-removed =
     ## 🚪 バトルロイヤルから離脱しました
     登録していたキャラクターを取り下げました。開戦までなら再度参加できます。
-battle-royale--response--finished = バトルロイヤルの結果を発表しました。
+battle-royale--response--finish-scheduled =
+    ## ⏱️ バトルロイヤルを締め切りました
+    現在の参加者: { $combatant-count } 人
+    まもなく結果が発表されます。
 battle-royale--announcement--venue-registered =
     # ⚔️ このチャンネルがバトルロイヤルの開催地として登録されました
     毎日 { $battle-time } に開戦します。
@@ -256,7 +259,6 @@ battle-royale--battle--user-prompt =
 battle-royale--error--guild-only = このコマンドはサーバー内でのみ実行できます。
 battle-royale--error--venue-not-registered = このサーバーにはバトルロイヤルの開催地が登録されていません。
 battle-royale--error--character-not-registered = 今回のバトルロイヤルにキャラクターを登録していません。
-battle-royale--error--not-held = 現在受付中のバトルロイヤルはありません。
 battle-royale--error--not-recruiting = 現在受付中のバトルロイヤルはありません。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--already-closed = 参加の受付は既に締め切られました。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--roster-full = 参加者が定員の { $maximum-combatant-count } 人に達しているため、これ以上参加できません。

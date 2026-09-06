@@ -104,6 +104,18 @@ impl BattleRoyale {
         Ok(combatant_count - self.combatants.len())
     }
 
+    /// Brings the battle forward to `at`, so that the round stops recruiting right away and is
+    /// fought out by the next scheduled finish instead of at the hour it was opened towards.
+    pub fn close(&mut self, at: &DateTime<Utc>) -> Result<(), Error> {
+        if self.is_closed(at) {
+            return Err(Error::AlreadyClosed);
+        }
+
+        self.starts_at = *at;
+
+        Ok(())
+    }
+
     pub fn is_closed(&self, at: &DateTime<Utc>) -> bool {
         self.phase == Phase::Finished || *at >= self.starts_at
     }
@@ -439,6 +451,41 @@ mod tests {
         let mut battle_royale = battle_royale();
         battle_royale.finish();
         assert!(battle_royale.is_closed(&tokyo(21, 10)));
+    }
+
+    // Closing a round ahead of time only moves its battle up, which is what lets the scheduler
+    // fight it out on its next round of work
+    #[test]
+    fn close_should_bring_the_battle_forward() {
+        let mut battle_royale = battle_royale();
+
+        battle_royale.close(&tokyo(21, 30)).unwrap();
+
+        assert_eq!(*battle_royale.starts_at(), tokyo(21, 30));
+        assert_eq!(*battle_royale.phase(), Phase::Recruiting);
+        assert!(battle_royale.is_closed(&tokyo(21, 30)));
+    }
+
+    #[test]
+    fn close_should_be_rejected_once_the_battle_starts() {
+        let mut battle_royale = battle_royale();
+
+        let error = battle_royale.close(&tokyo(22, 30)).unwrap_err();
+
+        assert!(matches!(error, Error::AlreadyClosed));
+        assert_eq!(*battle_royale.starts_at(), tokyo(22, 0));
+    }
+
+    #[test]
+    fn register_combatant_should_be_rejected_once_closed() {
+        let mut battle_royale = battle_royale();
+        battle_royale.close(&tokyo(21, 30)).unwrap();
+
+        let error = battle_royale
+            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 40)))
+            .unwrap_err();
+
+        assert!(matches!(error, Error::AlreadyClosed));
     }
 
     #[test]

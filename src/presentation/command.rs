@@ -199,8 +199,7 @@ impl Command {
             #[cfg(debug_assertions)]
             Self::DebugBattleRoyaleFinish => {
                 debug::battle_royale::finish::run(
-                    &dependencies.finish_battle_royales_use_case,
-                    &dependencies.battle_royale_announcer,
+                    &dependencies.close_battle_royale_use_case,
                     &dependencies.fluent_proxy,
                     context,
                     interaction,

@@ -10,6 +10,8 @@ use application::use_case::chat_ai_characters_use_case::ChatAICharactersUseCase;
 use application::use_case::chat_ai_use_case::ChatAIUseCase;
 #[cfg(debug_assertions)]
 use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
+#[cfg(debug_assertions)]
+use application::use_case::close_battle_royale_use_case::CloseBattleRoyaleUseCase;
 use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
 use application::use_case::generate_ai_image_use_case::GenerateAIImageUseCase;
 use application::use_case::get_random_twitch_clip_use_case::GetRandomTwitchClipUseCase;
@@ -178,6 +180,10 @@ async fn main() {
     let clear_battle_royale_test_combatants_use_case = Arc::new(
         ClearBattleRoyaleTestCombatantsUseCase::new(battle_royale_repository.clone()),
     );
+    #[cfg(debug_assertions)]
+    let close_battle_royale_use_case = Arc::new(CloseBattleRoyaleUseCase::new(
+        battle_royale_repository.clone(),
+    ));
     let open_battle_royales_use_case = Arc::new(OpenBattleRoyalesUseCase::new(
         battle_royale_venue_repository.clone(),
         battle_royale_repository.clone(),
@@ -255,7 +261,7 @@ async fn main() {
         #[cfg(debug_assertions)]
         clear_battle_royale_test_combatants_use_case,
         #[cfg(debug_assertions)]
-        finish_battle_royales_use_case: finish_battle_royales_use_case.clone(),
+        close_battle_royale_use_case,
     });
 
     // Setup modal routes

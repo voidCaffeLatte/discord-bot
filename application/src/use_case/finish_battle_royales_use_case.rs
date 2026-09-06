@@ -1,7 +1,6 @@
 use crate::gateway::ai_structured_text_generation_gateway::AIStructuredTextGenerationGateway;
 use crate::gateway::ai_text_generation_gateway::{Message, Role};
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
-use crate::repository::battle_royale_repository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use chrono::{DateTime, Utc};
 use common::fluent_proxy::FluentProxy;
@@ -71,24 +70,6 @@ impl FinishBattleRoyalesUseCase {
         }
     }
 
-    pub async fn run_for_guild(
-        &self,
-        guild_id: &str,
-        at: &DateTime<Utc>,
-    ) -> Result<FinishedBattleRoyale, BattleRoyaleFailure> {
-        let battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
-            Ok(battle_royale) => battle_royale,
-            Err(battle_royale_repository::Error::EntryNotFound(_)) => {
-                return Err(BattleRoyaleFailure {
-                    battle_royale: None,
-                    error: Error::BattleRoyaleNotFound,
-                });
-            }
-        };
-
-        self.finish_battle_royale(battle_royale, at).await
-    }
-
     async fn finish_battle_royale(
         &self,
         mut battle_royale: BattleRoyale,
@@ -121,7 +102,7 @@ impl FinishBattleRoyalesUseCase {
                 })
             }
             Err(error) => Err(BattleRoyaleFailure {
-                battle_royale: Some(battle_royale),
+                battle_royale,
                 error,
             }),
         }
@@ -296,8 +277,7 @@ pub enum FinishOutcome {
 }
 
 pub struct BattleRoyaleFailure {
-    /// Absent when the round could not even be found, so that there is no channel to apologise to.
-    pub battle_royale: Option<BattleRoyale>,
+    pub battle_royale: BattleRoyale,
     pub error: Error,
 }
 
@@ -344,9 +324,6 @@ pub struct CombatantPlacementData {
 
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
-    #[error("battle royale is not being held")]
-    BattleRoyaleNotFound,
-
     #[error("failed to generate a battle result")]
     RequestError(#[source] anyhow::Error),
 

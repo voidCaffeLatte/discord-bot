@@ -77,19 +77,15 @@ impl BattleRoyaleScheduler {
         let use_case_result = self.finish_battle_royales_use_case.run(now).await;
 
         for failure in use_case_result.failures {
-            let Some(battle_royale) = failure.battle_royale else {
-                continue;
-            };
-
             let context = format!(
                 "Failed to finish the battle royale in guild {}",
-                battle_royale.guild_id()
+                failure.battle_royale.guild_id()
             );
             self.battle_royale_announcer
                 .report_error(&anyhow::Error::new(failure.error).context(context))
                 .await;
             self.battle_royale_announcer
-                .announce_generation_failure(http, battle_royale.announcement_channel_id())
+                .announce_generation_failure(http, failure.battle_royale.announcement_channel_id())
                 .await;
         }
 

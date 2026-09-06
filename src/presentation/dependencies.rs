@@ -5,7 +5,7 @@ use application::use_case::chat_ai_use_case::ChatAIUseCase;
 #[cfg(debug_assertions)]
 use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
 #[cfg(debug_assertions)]
-use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
+use application::use_case::close_battle_royale_use_case::CloseBattleRoyaleUseCase;
 use application::use_case::generate_ai_image_use_case::GenerateAIImageUseCase;
 use application::use_case::get_random_twitch_clip_use_case::GetRandomTwitchClipUseCase;
 use application::use_case::get_random_you_tube_video_use_case::GetRandomYouTubeVideoUseCase;
@@ -37,5 +37,5 @@ pub struct Dependencies {
     #[cfg(debug_assertions)]
     pub clear_battle_royale_test_combatants_use_case: Arc<ClearBattleRoyaleTestCombatantsUseCase>,
     #[cfg(debug_assertions)]
-    pub finish_battle_royales_use_case: Arc<FinishBattleRoyalesUseCase>,
+    pub close_battle_royale_use_case: Arc<CloseBattleRoyaleUseCase>,
 }

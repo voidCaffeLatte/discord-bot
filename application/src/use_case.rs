@@ -1,6 +1,7 @@
 pub mod chat_ai_characters_use_case;
 pub mod chat_ai_use_case;
 pub mod clear_battle_royale_test_combatants_use_case;
+pub mod close_battle_royale_use_case;
 pub mod finish_battle_royales_use_case;
 pub mod generate_ai_image_use_case;
 pub mod get_random_twitch_clip_use_case;

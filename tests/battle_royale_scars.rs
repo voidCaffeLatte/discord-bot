@@ -73,14 +73,12 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
         Arc::new(FluentProxy::new(bundle)),
     );
     let now = chrono::Utc::now();
+    // The rounds are fought out the way the scheduler does it, which is once their battle hour
+    // has come
+    let starts_at = now + chrono::Duration::hours(1);
 
     for round in 0..8 {
-        let mut battle = BattleRoyale::open(
-            "guild".into(),
-            "channel".into(),
-            now,
-            now + chrono::Duration::hours(1),
-        );
+        let mut battle = BattleRoyale::open("guild".into(), "channel".into(), now, starts_at);
         let defender = match champions.get("guild") {
             Ok(champion) => Combatant::new_as_champion(&champion, now),
             Err(_) => Combatant::new(
@@ -108,7 +106,7 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
         } else {
             format!("傷{round}：膝の損傷で旋回が苦手")
         };
-        assert!(use_case.run_for_guild("guild", &now).await.is_ok());
+        assert!(use_case.run(&starts_at).await.failures.is_empty());
         let champion = champions.get("guild").unwrap();
         if round == 7 {
             assert_eq!(champion.character_name(), "魔術師");
@@ -134,12 +132,7 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
     // Missing scars invalidate a battle without changing the reigning champion.
     for count in [1, 2] {
         let before = champions.get("guild").unwrap();
-        let mut battle = BattleRoyale::open(
-            "guild".into(),
-            "channel".into(),
-            now,
-            now + chrono::Duration::hours(1),
-        );
+        let mut battle = BattleRoyale::open("guild".into(), "channel".into(), now, starts_at);
         battle
             .register_combatant(Combatant::new_as_champion(&before, now))
             .unwrap();
@@ -156,8 +149,8 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
         }
         battles.set(battle);
         *generator.scar.lock().unwrap() = " ".into();
-        let result = use_case.run_for_guild("guild", &now).await;
-        assert_eq!(result.is_ok(), count == 1);
+        let use_case_result = use_case.run(&starts_at).await;
+        assert_eq!(use_case_result.failures.is_empty(), count == 1);
         assert_eq!(champions.get("guild").unwrap().scars(), before.scars());
     }
 }
