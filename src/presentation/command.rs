@@ -130,7 +130,10 @@ pub enum ParseError {
     UnknownCommand(String),
 
     #[error("invalid command option")]
-    InvalidOption(#[from] command_option_extractor::Error),
+    InvalidStringOption(#[from] command_option_extractor::GetStringError),
+
+    #[error("invalid command option")]
+    InvalidIntegerOption(#[from] command_option_extractor::GetIntegerError),
 
     #[error("command option \"{0}\" is out of range")]
     OutOfRange(&'static str),
