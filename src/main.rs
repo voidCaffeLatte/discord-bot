@@ -171,7 +171,6 @@ async fn main() {
     });
 
     let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![
-        Box::new(command::choices::Factory::new(fluent_proxy.clone())),
         Box::new(command::ai_chat::Factory::new(
             ai_chat_character_repository.clone(),
             chat_ai_use_case.clone(),
@@ -301,7 +300,13 @@ impl EventHandler for Handler {
                 let invocation = CommandInvocation::new(&command_interaction);
                 let execution = match command::Command::parse(&invocation) {
                     Ok(command) => Execution::Parsed(command),
-                    Err(ParseError::InvalidOption(error)) => {
+                    Err(ParseError::UnknownCommand(path)) => {
+                        match self.command_factories.get(path.as_str()) {
+                            Some(command_factory) => Execution::Factory(command_factory.as_ref()),
+                            None => return,
+                        }
+                    }
+                    Err(error) => {
                         warn!(
                             "Failed to parse the options of \"{}\": {:?}",
                             invocation.path(),
@@ -310,12 +315,6 @@ impl EventHandler for Handler {
                         self.report_invalid_command_option(&context, &command_interaction)
                             .await;
                         return;
-                    }
-                    Err(ParseError::UnknownCommand(path)) => {
-                        match self.command_factories.get(path.as_str()) {
-                            Some(command_factory) => Execution::Factory(command_factory.as_ref()),
-                            None => return,
-                        }
                     }
                 };
 

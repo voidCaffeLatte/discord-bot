@@ -1,13 +1,15 @@
 use serenity::all::{CommandInteraction, ResolvedOption, ResolvedValue};
 
-/// The path of the invoked command. Discord nests the options of a sub-command
-/// inside an option of its parent, so the path grows as the nesting is peeled.
-pub struct CommandInvocation {
+/// The path of the invoked command and the options of its innermost level.
+/// Discord nests the options of a sub-command inside an option of its parent,
+/// so the path grows as the nesting is peeled.
+pub struct CommandInvocation<'a> {
     segments: Vec<String>,
+    options: Vec<ResolvedOption<'a>>,
 }
 
-impl CommandInvocation {
-    pub fn new(interaction: &CommandInteraction) -> Self {
+impl<'a> CommandInvocation<'a> {
+    pub fn new(interaction: &'a CommandInteraction) -> Self {
         let mut segments = vec![interaction.data.name.clone()];
         let mut options = interaction.data.options();
 
@@ -16,11 +18,15 @@ impl CommandInvocation {
             options = nested_options;
         }
 
-        Self { segments }
+        Self { segments, options }
     }
 
     pub fn segments(&self) -> Vec<&str> {
         self.segments.iter().map(String::as_str).collect()
+    }
+
+    pub fn options(&self) -> &[ResolvedOption<'a>] {
+        &self.options
     }
 
     /// Command path as it is typed on Discord, such as `"ai chat"`.

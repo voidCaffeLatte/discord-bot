@@ -17,13 +17,15 @@ pub mod random_you_tube_video;
 /// A command interaction parsed into the invoked command and its arguments.
 pub enum Command {
     Ping,
+    Choices(choices::Arguments),
 }
 
 impl Command {
-    pub fn parse(invocation: &CommandInvocation) -> Result<Self, ParseError> {
+    pub fn parse(invocation: &CommandInvocation<'_>) -> Result<Self, ParseError> {
         let segments = invocation.segments();
         match segments.as_slice() {
             ["ping"] => Ok(Self::Ping),
+            ["choices"] => Ok(Self::Choices(choices::parse(invocation.options())?)),
             _ => Err(ParseError::UnknownCommand(invocation.path())),
         }
     }
@@ -36,12 +38,18 @@ impl Command {
     ) -> CommandResult {
         match self {
             Self::Ping => ping::run(&dependencies.fluent_proxy, context, interaction).await,
+            Self::Choices(arguments) => {
+                choices::run(&dependencies.fluent_proxy, context, interaction, arguments).await
+            }
         }
     }
 }
 
 pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
-    vec![ping::specification(&dependencies.fluent_proxy)]
+    vec![
+        ping::specification(&dependencies.fluent_proxy),
+        choices::specification(&dependencies.fluent_proxy),
+    ]
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -51,6 +59,9 @@ pub enum ParseError {
 
     #[error("invalid command option")]
     InvalidOption(#[from] command_option_extractor::Error),
+
+    #[error("command option \"{0}\" is out of range")]
+    OutOfRange(&'static str),
 }
 
 // Kept until every command is migrated to `Command`.
