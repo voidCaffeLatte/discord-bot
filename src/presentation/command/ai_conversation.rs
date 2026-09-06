@@ -122,8 +122,8 @@ pub async fn run(
             return Ok(());
         }
         Err(chat_ai_characters_use_case::Error::CharacterCountNotEnough) => {
-            let error_message =
-                fluent_proxy.get_message("i-conversation--error--character-count-not-enough", None);
+            let error_message = fluent_proxy
+                .get_message("ai-conversation--error--character-count-not-enough", None);
             interaction
                 .create_followup(
                     &context.http,
