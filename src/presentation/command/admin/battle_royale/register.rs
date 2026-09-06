@@ -37,7 +37,7 @@ pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOpt
     CreateCommandOption::new(
         CommandOptionType::SubCommand,
         "register",
-        fluent_proxy.get_message("battle-royale--command--admin-register--description", None),
+        fluent_proxy.get_message("admin--command--battle-royale-register--description", None),
     )
     .add_sub_option(channel_option)
 }

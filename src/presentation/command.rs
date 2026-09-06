@@ -26,14 +26,14 @@ pub enum Command {
     AIConversation(ai_conversation::Arguments),
     BattleRoyaleJoin(battle_royale::join::Arguments),
     BattleRoyaleLeave,
-    BattleRoyaleAdminRegister(battle_royale::admin_register::Arguments),
-    BattleRoyaleAdminUnregister,
+    AdminBattleRoyaleRegister(admin::battle_royale::register::Arguments),
+    AdminBattleRoyaleUnregister,
     #[cfg(debug_assertions)]
-    BattleRoyaleDebugJoin(battle_royale::debug_join::Arguments),
+    DebugBattleRoyaleJoin(debug::battle_royale::join::Arguments),
     #[cfg(debug_assertions)]
-    BattleRoyaleDebugClear,
+    DebugBattleRoyaleClear,
     #[cfg(debug_assertions)]
-    BattleRoyaleDebugFinish,
+    DebugBattleRoyaleFinish,
 }
 
 impl Command {
@@ -55,18 +55,18 @@ impl Command {
                 &options,
             )?)),
             ["battle-royale", "leave"] => Ok(Self::BattleRoyaleLeave),
-            ["admin", "battle-royale", "register"] => Ok(Self::BattleRoyaleAdminRegister(
-                battle_royale::admin_register::parse(&options)?,
+            ["admin", "battle-royale", "register"] => Ok(Self::AdminBattleRoyaleRegister(
+                admin::battle_royale::register::parse(&options)?,
             )),
-            ["admin", "battle-royale", "unregister"] => Ok(Self::BattleRoyaleAdminUnregister),
+            ["admin", "battle-royale", "unregister"] => Ok(Self::AdminBattleRoyaleUnregister),
             #[cfg(debug_assertions)]
-            ["debug", "battle-royale", "join"] => Ok(Self::BattleRoyaleDebugJoin(
-                battle_royale::debug_join::parse(&options)?,
+            ["debug", "battle-royale", "join"] => Ok(Self::DebugBattleRoyaleJoin(
+                debug::battle_royale::join::parse(&options)?,
             )),
             #[cfg(debug_assertions)]
-            ["debug", "battle-royale", "clear"] => Ok(Self::BattleRoyaleDebugClear),
+            ["debug", "battle-royale", "clear"] => Ok(Self::DebugBattleRoyaleClear),
             #[cfg(debug_assertions)]
-            ["debug", "battle-royale", "finish"] => Ok(Self::BattleRoyaleDebugFinish),
+            ["debug", "battle-royale", "finish"] => Ok(Self::DebugBattleRoyaleFinish),
             segments => Err(ParseError::UnknownCommand(segments.join(" "))),
         }
     }
@@ -153,8 +153,8 @@ impl Command {
                 )
                 .await
             }
-            Self::BattleRoyaleAdminRegister(arguments) => {
-                battle_royale::admin_register::run(
+            Self::AdminBattleRoyaleRegister(arguments) => {
+                admin::battle_royale::register::run(
                     &dependencies.register_battle_royale_venue_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -164,8 +164,8 @@ impl Command {
                 )
                 .await
             }
-            Self::BattleRoyaleAdminUnregister => {
-                battle_royale::admin_unregister::run(
+            Self::AdminBattleRoyaleUnregister => {
+                admin::battle_royale::unregister::run(
                     &dependencies.unregister_battle_royale_venue_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -175,8 +175,8 @@ impl Command {
                 .await
             }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleDebugJoin(arguments) => {
-                battle_royale::debug_join::run(
+            Self::DebugBattleRoyaleJoin(arguments) => {
+                debug::battle_royale::join::run(
                     &dependencies.join_battle_royale_for_test_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,
@@ -187,8 +187,8 @@ impl Command {
                 .await
             }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleDebugClear => {
-                battle_royale::debug_clear::run(
+            Self::DebugBattleRoyaleClear => {
+                debug::battle_royale::clear::run(
                     &dependencies.clear_battle_royale_test_combatants_use_case,
                     &dependencies.fluent_proxy,
                     context,
@@ -197,8 +197,8 @@ impl Command {
                 .await
             }
             #[cfg(debug_assertions)]
-            Self::BattleRoyaleDebugFinish => {
-                battle_royale::debug_finish::run(
+            Self::DebugBattleRoyaleFinish => {
+                debug::battle_royale::finish::run(
                     &dependencies.finish_battle_royales_use_case,
                     &dependencies.battle_royale_announcer,
                     &dependencies.fluent_proxy,

@@ -11,9 +11,14 @@ common--error--invalid-command-option =
 
 admin--command--description = 管理者向けの操作
 admin--command--battle-royale--description = バトルロイヤルの管理
+admin--command--battle-royale-register--description = バトルロイヤルの開催地として告知チャンネルを登録する
+admin--command--battle-royale-unregister--description = バトルロイヤルの開催地の登録を解除する
 
 debug--command--description = 動作確認用の操作
 debug--command--battle-royale--description = バトルロイヤルの動作確認
+debug--command--battle-royale-join--description = テスト用の参加者を 1 人登録する
+debug--command--battle-royale-clear--description = テスト用の参加者をすべて削除する
+debug--command--battle-royale-finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する
 
 random-twitch-clip--command--description = 指定したチャンネルのクリップの中からランダムに取得する
 random-twitch-clip--command-option--user-id--description = ユーザー ID ("https://www.twitch.tv/<ユーザー ID>")
@@ -138,8 +143,6 @@ ping--command--description = Ping!
 ping--response--body = Pong!
 
 battle-royale--command--description = バトルロイヤル
-battle-royale--command--admin-register--description = バトルロイヤルの開催地として告知チャンネルを登録する (管理者限定)
-battle-royale--command--admin-unregister--description = バトルロイヤルの開催地の登録を解除する (管理者限定)
 battle-royale--command--join--description = 受付中のバトルロイヤルに、自身のキャラクターを登録する
 battle-royale--command--leave--description = 受付中のバトルロイヤルから離脱する
 battle-royale--command-option--channel--description = 告知チャンネル
@@ -257,9 +260,6 @@ battle-royale--error--not-held = 現在受付中のバトルロイヤルはあ�
 battle-royale--error--not-recruiting = 現在受付中のバトルロイヤルはありません。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--already-closed = 参加の受付は既に締め切られました。結果発表の直後から、次回の受付が始まります。
 battle-royale--error--roster-full = 参加者が定員の { $maximum-combatant-count } 人に達しているため、これ以上参加できません。
-battle-royale--command--debug-join--description = テスト用の参加者を 1 人登録する (管理者限定)
-battle-royale--command--debug-clear--description = テスト用の参加者をすべて削除する (管理者限定)
-battle-royale--command--debug-finish--description = 受付中のバトルロイヤルを今すぐ締め切って結果を発表する (管理者限定)
 battle-royale--command-option--debug-name--description = テスト参加者の名前
 battle-royale--command-option--debug-character--description = テスト参加者のキャラクターの説明
 battle-royale--response--test-character-registered =

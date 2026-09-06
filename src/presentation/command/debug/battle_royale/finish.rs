@@ -12,7 +12,7 @@ pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOpt
     CreateCommandOption::new(
         CommandOptionType::SubCommand,
         "finish",
-        fluent_proxy.get_message("battle-royale--command--debug-finish--description", None),
+        fluent_proxy.get_message("debug--command--battle-royale-finish--description", None),
     )
 }
 

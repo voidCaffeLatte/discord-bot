@@ -1,14 +1,6 @@
 use common::fluent_proxy::FluentProxy;
 use serenity::all::CreateCommand;
 
-pub mod admin_register;
-pub mod admin_unregister;
-#[cfg(debug_assertions)]
-pub mod debug_clear;
-#[cfg(debug_assertions)]
-pub mod debug_finish;
-#[cfg(debug_assertions)]
-pub mod debug_join;
 pub mod join;
 pub mod leave;
 

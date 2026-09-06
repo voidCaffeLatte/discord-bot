@@ -14,7 +14,7 @@ pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOpt
         CommandOptionType::SubCommand,
         "unregister",
         fluent_proxy.get_message(
-            "battle-royale--command--admin-unregister--description",
+            "admin--command--battle-royale-unregister--description",
             None,
         ),
     )

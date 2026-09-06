@@ -63,7 +63,7 @@ pub fn sub_command_specification(fluent_proxy: &FluentProxy) -> CreateCommandOpt
     CreateCommandOption::new(
         CommandOptionType::SubCommand,
         "join",
-        fluent_proxy.get_message("battle-royale--command--debug-join--description", None),
+        fluent_proxy.get_message("debug--command--battle-royale-join--description", None),
     )
     .add_sub_option(name_option)
     .add_sub_option(character_option)
