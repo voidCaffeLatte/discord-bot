@@ -1,4 +1,4 @@
-use crate::gateway::ai_text_generation_gateway::{GatewayError, Message};
+use crate::gateway::ai_text_generation_gateway::Message;
 use async_trait::async_trait;
 use domain::value_object::ai_text::WebReference;
 
@@ -27,4 +27,13 @@ impl<T> StructuredAIText<T> {
     pub fn into_parts(self) -> (T, Option<Vec<WebReference>>) {
         (self.data, self.web_references)
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum GatewayError {
+    #[error("request failed")]
+    RequestFailed(#[source] anyhow::Error),
+
+    #[error("invalid response")]
+    InvalidResponse(#[source] anyhow::Error),
 }

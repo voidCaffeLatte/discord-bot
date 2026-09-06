@@ -13,14 +13,28 @@ impl GeminiImageGenerationGateway {
         Self { client }
     }
 
-    fn map_error(error: gemini::GeminiError) -> GatewayError {
+    fn map_error(error: gemini::GenerateImageError) -> GatewayError {
         match error {
-            gemini::GeminiError::HttpRequestFailed(error) => GatewayError::RequestFailed(error),
-            gemini::GeminiError::HttpStatusError { status, body } => {
-                GatewayError::RequestFailed(anyhow::anyhow!("HTTP {status}: {body}"))
-            }
-            gemini::GeminiError::Base64DecodeError(error) => GatewayError::InvalidResponse(error),
-            error => GatewayError::GenerationFailed(error.into()),
+            gemini::GenerateImageError::RequestFailed(error) => match error {
+                gemini::error::SendRequestError::HttpRequestFailed(error) => {
+                    GatewayError::RequestFailed(error)
+                }
+                gemini::error::SendRequestError::HttpStatusError { status, body } => {
+                    GatewayError::RequestFailed(anyhow::anyhow!("HTTP {status}: {body}"))
+                }
+                error @ gemini::error::SendRequestError::JsonParseError(_) => {
+                    GatewayError::GenerationFailed(error.into())
+                }
+            },
+            gemini::GenerateImageError::ExtractionFailed(error) => match error {
+                gemini::error::ExtractImageResponseError::Base64DecodeError(error) => {
+                    GatewayError::InvalidResponse(error)
+                }
+                error @ (gemini::error::ExtractImageResponseError::NoCandidates
+                | gemini::error::ExtractImageResponseError::NoImage) => {
+                    GatewayError::GenerationFailed(error.into())
+                }
+            },
         }
     }
 }
