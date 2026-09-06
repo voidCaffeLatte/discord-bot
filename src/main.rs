@@ -1,6 +1,6 @@
 use crate::presentation::command;
+use crate::presentation::command::ParseError;
 use crate::presentation::command::invocation::CommandInvocation;
-use crate::presentation::command::{CommandFactory, ParseError};
 use crate::presentation::dependencies::Dependencies;
 use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
@@ -176,14 +176,7 @@ async fn main() {
         get_random_you_tube_video_use_case,
     });
 
-    let command_factories: Vec<Box<dyn CommandFactory + Send + Sync>> = vec![];
-
-    // Setup command and modal routes
-
-    let command_factories = command_factories
-        .into_iter()
-        .map(|factory| (factory.command_name(), factory))
-        .collect::<HashMap<_, _>>();
+    // Setup modal routes
 
     let modal_interaction_factories: Vec<Box<dyn ModalInteractionFactory + Send + Sync>> = vec![];
 
@@ -202,12 +195,7 @@ async fn main() {
         }
     };
 
-    let handler = Handler::new(
-        dependencies,
-        command_factories,
-        modal_interaction_factories,
-        webhook_logger,
-    );
+    let handler = Handler::new(dependencies, modal_interaction_factories, webhook_logger);
     let mut client = Client::builder(&token, intents)
         .event_handler(handler)
         .await
@@ -220,7 +208,6 @@ async fn main() {
 
 struct Handler {
     dependencies: Arc<Dependencies>,
-    command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
     modal_interaction_factories: HashMap<String, Box<dyn ModalInteractionFactory + Send + Sync>>,
     running_users: DashSet<String>,
     webhook_logger: Option<WebhookLogger>,
@@ -229,7 +216,6 @@ struct Handler {
 impl Handler {
     fn new(
         dependencies: Arc<Dependencies>,
-        command_factories: HashMap<String, Box<dyn CommandFactory + Send + Sync>>,
         modal_interaction_factories: HashMap<
             String,
             Box<dyn ModalInteractionFactory + Send + Sync>,
@@ -238,7 +224,6 @@ impl Handler {
     ) -> Self {
         Self {
             dependencies,
-            command_factories,
             modal_interaction_factories,
             running_users: DashSet::new(),
             webhook_logger,
@@ -246,25 +231,11 @@ impl Handler {
     }
 }
 
-/// How an interaction is executed while commands are being migrated to
-/// [`command::Command`].
-enum Execution<'a> {
-    Parsed(command::Command),
-    Factory(&'a (dyn CommandFactory + Send + Sync)),
-}
-
 #[async_trait]
 impl EventHandler for Handler {
     async fn ready(&self, context: Context, ready: Ready) {
         info!("Registering all commands...");
-        let command_specifications = command::specifications(&self.dependencies)
-            .into_iter()
-            .chain(
-                self.command_factories
-                    .values()
-                    .map(|factory| factory.command_specification()),
-            )
-            .collect();
+        let command_specifications = command::specifications(&self.dependencies);
         Command::set_global_commands(&context.http, command_specifications)
             .await
             .expect("Failed to update global commands.");
@@ -281,13 +252,17 @@ impl EventHandler for Handler {
                 };
 
                 let invocation = CommandInvocation::new(&command_interaction);
-                let execution = match command::Command::parse(&invocation) {
-                    Ok(command) => Execution::Parsed(command),
+                let command = match command::Command::parse(&invocation) {
+                    Ok(command) => command,
                     Err(ParseError::UnknownCommand(path)) => {
-                        match self.command_factories.get(path.as_str()) {
-                            Some(command_factory) => Execution::Factory(command_factory.as_ref()),
-                            None => return,
-                        }
+                        error!("No command is registered for \"{}\".", path);
+                        self.report_command_error(
+                            &context,
+                            &command_interaction,
+                            "common--error--unexpected-error-occurred",
+                        )
+                        .await;
+                        return;
                     }
                     Err(error) => {
                         warn!(
@@ -295,8 +270,12 @@ impl EventHandler for Handler {
                             invocation.path(),
                             error
                         );
-                        self.report_invalid_command_option(&context, &command_interaction)
-                            .await;
+                        self.report_command_error(
+                            &context,
+                            &command_interaction,
+                            "common--error--invalid-command-option",
+                        )
+                        .await;
                         return;
                     }
                 };
@@ -318,19 +297,9 @@ impl EventHandler for Handler {
                     return;
                 }
 
-                let command_result = match execution {
-                    Execution::Parsed(command) => {
-                        command
-                            .run(&self.dependencies, &context, &command_interaction)
-                            .await
-                    }
-                    Execution::Factory(command_factory) => {
-                        command_factory
-                            .create()
-                            .run(&context, &command_interaction)
-                            .await
-                    }
-                };
+                let command_result = command
+                    .run(&self.dependencies, &context, &command_interaction)
+                    .await;
                 if let Err(error) = command_result {
                     self.report_interaction_error(&context, &command_interaction, error)
                         .await;
@@ -363,16 +332,14 @@ impl EventHandler for Handler {
 }
 
 impl Handler {
-    async fn report_invalid_command_option(
+    async fn report_command_error(
         &self,
         context: &Context,
         interaction: &CommandInteraction,
+        message_id: &str,
     ) {
-        let error_message = CreateInteractionResponseMessage::new().content(
-            self.dependencies
-                .fluent_proxy
-                .get_message("common--error--invalid-command-option", None),
-        );
+        let error_message = CreateInteractionResponseMessage::new()
+            .content(self.dependencies.fluent_proxy.get_message(message_id, None));
         if let Err(error) = interaction
             .create_response(
                 &context.http,

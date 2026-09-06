@@ -1,7 +1,6 @@
 use crate::presentation::command::invocation::CommandInvocation;
 use crate::presentation::common::command_option_extractor;
 use crate::presentation::dependencies::Dependencies;
-use async_trait::async_trait;
 use serenity::all::{CommandInteraction, Context};
 use serenity::builder::CreateCommand;
 
@@ -139,20 +138,6 @@ pub enum ParseError {
 
     #[error("command option \"{0}\" is out of range")]
     OutOfRange(&'static str),
-}
-
-// Kept until every command is migrated to `Command`.
-#[async_trait]
-pub trait CommandRunner {
-    async fn run(&self, context: &Context, interaction: &CommandInteraction) -> CommandResult;
-}
-
-pub trait CommandFactory {
-    fn command_name(&self) -> String;
-
-    fn command_specification(&self) -> CreateCommand;
-
-    fn create(&self) -> Box<dyn CommandRunner + Send + Sync>;
 }
 
 pub type CommandError = anyhow::Error;
