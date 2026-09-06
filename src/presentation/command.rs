@@ -19,6 +19,7 @@ pub enum Command {
     Ping,
     Choices(choices::Arguments),
     AIImage(ai_image::Arguments),
+    RandomTwitchClip(random_twitch_clip::Arguments),
 }
 
 impl Command {
@@ -28,6 +29,9 @@ impl Command {
             ["ping"] => Ok(Self::Ping),
             ["choices"] => Ok(Self::Choices(choices::parse(invocation.options())?)),
             ["ai-image"] => Ok(Self::AIImage(ai_image::parse(invocation.options())?)),
+            ["random-twitch-clip"] => Ok(Self::RandomTwitchClip(random_twitch_clip::parse(
+                invocation.options(),
+            )?)),
             _ => Err(ParseError::UnknownCommand(invocation.path())),
         }
     }
@@ -53,6 +57,16 @@ impl Command {
                 )
                 .await
             }
+            Self::RandomTwitchClip(arguments) => {
+                random_twitch_clip::run(
+                    &dependencies.get_random_twitch_clip_use_case,
+                    &dependencies.fluent_proxy,
+                    context,
+                    interaction,
+                    arguments,
+                )
+                .await
+            }
         }
     }
 }
@@ -62,6 +76,7 @@ pub fn specifications(dependencies: &Dependencies) -> Vec<CreateCommand> {
         ping::specification(&dependencies.fluent_proxy),
         choices::specification(&dependencies.fluent_proxy),
         ai_image::specification(&dependencies.fluent_proxy),
+        random_twitch_clip::specification(&dependencies.fluent_proxy),
     ]
 }
 
