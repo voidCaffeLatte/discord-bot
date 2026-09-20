@@ -61,7 +61,6 @@ mod scheduler;
 
 #[tokio::main]
 async fn main() {
-    // Setup i18n system
     let lang: LanguageIdentifier = "ja-JP".parse().unwrap();
     let mut bundle = FluentBundle::new_concurrent(vec![lang]);
     let source = std::fs::read_to_string("./resource/locale/ja-JP.ftl")
@@ -79,13 +78,10 @@ async fn main() {
     }
     let fluent_proxy = Arc::new(FluentProxy::new(bundle));
 
-    // Setup log system
     let subscriber = tracing_subscriber::FmtSubscriber::builder()
         .with_env_filter(EnvFilter::from_default_env().add_directive(LevelFilter::INFO.into()))
         .finish();
     subscriber.init();
-
-    // Setup dependencies
 
     let http_client = reqwest::Client::new();
 
@@ -264,16 +260,12 @@ async fn main() {
         close_battle_royale_use_case,
     });
 
-    // Setup modal routes
-
     let modal_interaction_factories: Vec<Box<dyn ModalInteractionFactory + Send + Sync>> = vec![];
 
     let modal_interaction_factories = modal_interaction_factories
         .into_iter()
         .map(|factory| (factory.modal_name(), factory))
         .collect::<HashMap<_, _>>();
-
-    // Run discord bot
 
     let handler = Handler::new(
         dependencies,

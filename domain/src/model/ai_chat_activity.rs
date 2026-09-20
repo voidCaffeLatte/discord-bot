@@ -53,14 +53,12 @@ mod tests {
             .with_timezone(&Utc)
     }
 
-    // current_chat_count returns 0 for a fresh activity
     #[test]
     fn current_chat_count_should_return_zero_when_no_activity() {
         let activity = AIChatActivity::with_key("user1".to_string());
         assert_eq!(activity.current_chat_count(&tokyo(3, 28, 12, 0)), 0);
     }
 
-    // Querying later on the same Tokyo day preserves count; next day resets to 0
     #[rstest]
     #[case(tokyo(3, 28, 23, 59), 1)] // same Tokyo day, later
     #[case(tokyo(3, 29, 0, 1), 0)] // next Tokyo day, resets
@@ -73,7 +71,6 @@ mod tests {
         assert_eq!(activity.current_chat_count(&query_at), expected);
     }
 
-    // When at <= last_chatted_at (equal or earlier), count is never reset
     #[rstest]
     #[case(tokyo(3, 28, 12, 0))] // same timestamp
     #[case(tokyo(3, 27, 12, 0))] // earlier timestamp (different day, but at < last)

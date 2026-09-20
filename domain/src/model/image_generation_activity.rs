@@ -59,7 +59,6 @@ mod tests {
             .with_timezone(&Utc)
     }
 
-    // is_available transitions: available (0) -> available (1) -> unavailable (2)
     #[rstest]
     #[case(0, true)]
     #[case(1, true)]
@@ -94,7 +93,6 @@ mod tests {
 
         let day2 = tokyo(3, 29, 12, 0);
         activity.increment_count(&day2);
-        // reset to 0 then incremented to 1 -- still available
         assert!(activity.is_available(&day2));
     }
 }
