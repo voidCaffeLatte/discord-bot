@@ -67,11 +67,13 @@ pub async fn run(
     };
 
     let announcement_channel_id = arguments.announcement_channel_id;
-    let use_case_result = register_battle_royale_venue_use_case.run(
-        &guild_id.to_string(),
-        &announcement_channel_id.to_string(),
-        &now,
-    );
+    let use_case_result = register_battle_royale_venue_use_case
+        .run(
+            &guild_id.to_string(),
+            &announcement_channel_id.to_string(),
+            &now,
+        )
+        .await;
 
     if use_case_result.is_updated {
         info!(

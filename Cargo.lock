@@ -41,6 +41,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "common",
+ "dashmap 6.1.0",
  "domain",
  "fluent",
  "rand 0.10.0",
@@ -48,6 +49,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.18",
+ "tokio",
 ]
 
 [[package]]

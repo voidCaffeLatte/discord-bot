@@ -2,6 +2,7 @@ use crate::gateway::ai_structured_text_generation_gateway::AIStructuredTextGener
 use crate::gateway::ai_text_generation_gateway::{Message, Role};
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
+use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
 use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::BattleRoyale;
@@ -14,15 +15,16 @@ use domain::value_object::battle_royale::combatant_placement::CombatantPlacement
 use fluent::fluent_args;
 use std::sync::Arc;
 
-pub struct FinishBattleRoyalesUseCase {
+pub struct FinishBattleRoyaleUseCase {
     ai_structured_text_generation_gateway:
         Arc<dyn AIStructuredTextGenerationGateway<BattleResultData> + Send + Sync>,
     battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
     battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+    battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
     fluent_proxy: Arc<FluentProxy>,
 }
 
-impl FinishBattleRoyalesUseCase {
+impl FinishBattleRoyaleUseCase {
     /// A battle royale needs opponents, so a lone combatant is not enough to hold one.
     pub const MINIMUM_COMBATANT_COUNT: usize = 2;
 
@@ -37,37 +39,38 @@ impl FinishBattleRoyalesUseCase {
         >,
         battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
         battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+        battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
         fluent_proxy: Arc<FluentProxy>,
     ) -> Self {
         Self {
             ai_structured_text_generation_gateway,
             battle_royale_repository,
             battle_royale_champion_repository,
+            battle_royale_guild_lock,
             fluent_proxy,
         }
     }
 
-    /// A round that fails is reported through [`UseCaseResult::failures`] so that a single failing
-    /// guild never prevents the other guilds from seeing their battle.
-    pub async fn run(&self, at: &DateTime<Utc>) -> UseCaseResult {
-        let mut finished_battle_royales = Vec::new();
-        let mut failures = Vec::new();
+    /// Returns [`None`] when the guild has no round waiting to be fought out, which is either a
+    /// guild that is not holding one or a round still recruiting towards its battle hour.
+    ///
+    /// The guild is locked for the whole battle, generation included, so that no round is opened
+    /// before the character that won this one is on the throne.
+    pub async fn run(
+        &self,
+        guild_id: &str,
+        at: &DateTime<Utc>,
+    ) -> Result<Option<FinishedBattleRoyale>, BattleRoyaleFailure> {
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
 
-        for battle_royale in self.battle_royale_repository.get_all() {
-            if !battle_royale.is_closed(at) {
-                continue;
-            }
-
-            match self.finish_battle_royale(battle_royale, at).await {
-                Ok(finished_battle_royale) => finished_battle_royales.push(finished_battle_royale),
-                Err(failure) => failures.push(failure),
-            }
+        let Ok(battle_royale) = self.battle_royale_repository.get_by_guild_id(guild_id) else {
+            return Ok(None);
+        };
+        if !battle_royale.is_closed(at) {
+            return Ok(None);
         }
 
-        UseCaseResult {
-            finished_battle_royales,
-            failures,
-        }
+        self.finish_battle_royale(battle_royale, at).await.map(Some)
     }
 
     async fn finish_battle_royale(
@@ -259,11 +262,6 @@ impl FinishBattleRoyalesUseCase {
             winner_scar,
         ))
     }
-}
-
-pub struct UseCaseResult {
-    pub finished_battle_royales: Vec<FinishedBattleRoyale>,
-    pub failures: Vec<BattleRoyaleFailure>,
 }
 
 pub struct FinishedBattleRoyale {

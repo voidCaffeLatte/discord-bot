@@ -6,13 +6,14 @@ use crate::presentation::followupable::Followupable;
 use crate::presentation::modal_interaction::ModalInteractionFactory;
 use crate::presentation::webhook_logger::WebhookLogger;
 use crate::scheduler::battle_royale_scheduler::BattleRoyaleScheduler;
+use application::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use application::use_case::chat_ai_characters_use_case::ChatAICharactersUseCase;
 use application::use_case::chat_ai_use_case::ChatAIUseCase;
 #[cfg(debug_assertions)]
 use application::use_case::clear_battle_royale_test_combatants_use_case::ClearBattleRoyaleTestCombatantsUseCase;
 #[cfg(debug_assertions)]
 use application::use_case::close_battle_royale_use_case::CloseBattleRoyaleUseCase;
-use application::use_case::finish_battle_royales_use_case::FinishBattleRoyalesUseCase;
+use application::use_case::finish_battle_royale_use_case::FinishBattleRoyaleUseCase;
 use application::use_case::generate_ai_image_use_case::GenerateAIImageUseCase;
 use application::use_case::get_random_twitch_clip_use_case::GetRandomTwitchClipUseCase;
 use application::use_case::get_random_you_tube_video_use_case::GetRandomYouTubeVideoUseCase;
@@ -20,7 +21,8 @@ use application::use_case::get_random_you_tube_video_use_case::GetRandomYouTubeV
 use application::use_case::join_battle_royale_for_test_use_case::JoinBattleRoyaleForTestUseCase;
 use application::use_case::join_battle_royale_use_case::JoinBattleRoyaleUseCase;
 use application::use_case::leave_battle_royale_use_case::LeaveBattleRoyaleUseCase;
-use application::use_case::open_battle_royales_use_case::OpenBattleRoyalesUseCase;
+use application::use_case::list_battle_royale_venues_use_case::ListBattleRoyaleVenuesUseCase;
+use application::use_case::open_battle_royale_use_case::OpenBattleRoyaleUseCase;
 use application::use_case::register_battle_royale_venue_use_case::RegisterBattleRoyaleVenueUseCase;
 use application::use_case::unregister_battle_royale_venue_use_case::UnregisterBattleRoyaleVenueUseCase;
 use common::fluent_proxy::FluentProxy;
@@ -153,42 +155,60 @@ async fn main() {
     let battle_royale_venue_repository = Arc::new(InMemoryBattleRoyaleVenueRepository::new());
     let battle_royale_repository = Arc::new(InMemoryBattleRoyaleRepository::new());
     let battle_royale_champion_repository = Arc::new(InMemoryBattleRoyaleChampionRepository::new());
+
+    // Every use case that takes part in a round shares this lock, which is what keeps a guild's
+    // round, its combatants and its champion consistent however many of them run at once
+    let battle_royale_guild_lock = Arc::new(BattleRoyaleGuildLock::new());
+
     let register_battle_royale_venue_use_case = Arc::new(RegisterBattleRoyaleVenueUseCase::new(
         battle_royale_venue_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
     let unregister_battle_royale_venue_use_case =
         Arc::new(UnregisterBattleRoyaleVenueUseCase::new(
             battle_royale_venue_repository.clone(),
             battle_royale_repository.clone(),
             battle_royale_champion_repository.clone(),
+            battle_royale_guild_lock.clone(),
         ));
     let join_battle_royale_use_case = Arc::new(JoinBattleRoyaleUseCase::new(
         battle_royale_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
     let leave_battle_royale_use_case = Arc::new(LeaveBattleRoyaleUseCase::new(
         battle_royale_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
     #[cfg(debug_assertions)]
     let join_battle_royale_for_test_use_case = Arc::new(JoinBattleRoyaleForTestUseCase::new(
         battle_royale_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
     #[cfg(debug_assertions)]
-    let clear_battle_royale_test_combatants_use_case = Arc::new(
-        ClearBattleRoyaleTestCombatantsUseCase::new(battle_royale_repository.clone()),
-    );
+    let clear_battle_royale_test_combatants_use_case =
+        Arc::new(ClearBattleRoyaleTestCombatantsUseCase::new(
+            battle_royale_repository.clone(),
+            battle_royale_guild_lock.clone(),
+        ));
     #[cfg(debug_assertions)]
     let close_battle_royale_use_case = Arc::new(CloseBattleRoyaleUseCase::new(
         battle_royale_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
-    let open_battle_royales_use_case = Arc::new(OpenBattleRoyalesUseCase::new(
+    let list_battle_royale_venues_use_case = Arc::new(ListBattleRoyaleVenuesUseCase::new(
+        battle_royale_venue_repository.clone(),
+    ));
+    let open_battle_royale_use_case = Arc::new(OpenBattleRoyaleUseCase::new(
         battle_royale_venue_repository.clone(),
         battle_royale_repository.clone(),
         battle_royale_champion_repository.clone(),
+        battle_royale_guild_lock.clone(),
     ));
-    let finish_battle_royales_use_case = Arc::new(FinishBattleRoyalesUseCase::new(
+    let finish_battle_royale_use_case = Arc::new(FinishBattleRoyaleUseCase::new(
         ai_text_generation_gateway.clone(),
         battle_royale_repository.clone(),
         battle_royale_champion_repository.clone(),
+        battle_royale_guild_lock.clone(),
         fluent_proxy.clone(),
     ));
     let battle_royale_announcer = Arc::new(BattleRoyaleAnnouncer::new(
@@ -196,8 +216,9 @@ async fn main() {
         webhook_logger.clone(),
     ));
     let battle_royale_scheduler = Arc::new(BattleRoyaleScheduler::new(
-        open_battle_royales_use_case.clone(),
-        finish_battle_royales_use_case.clone(),
+        list_battle_royale_venues_use_case.clone(),
+        open_battle_royale_use_case.clone(),
+        finish_battle_royale_use_case.clone(),
         battle_royale_announcer.clone(),
     ));
 

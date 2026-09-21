@@ -1,6 +1,7 @@
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
+use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
 use domain::model::battle_royale::BattleRoyale;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
@@ -8,41 +9,47 @@ use domain::value_object::battle_royale::battle_schedule::BattleSchedule;
 use domain::value_object::battle_royale::combatant::Combatant;
 use std::sync::Arc;
 
-pub struct OpenBattleRoyalesUseCase {
+pub struct OpenBattleRoyaleUseCase {
     battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
     battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
     battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+    battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
 }
 
-impl OpenBattleRoyalesUseCase {
+impl OpenBattleRoyaleUseCase {
     pub fn new(
         battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
         battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
         battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+        battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
     ) -> Self {
         Self {
             battle_royale_venue_repository,
             battle_royale_repository,
             battle_royale_champion_repository,
+            battle_royale_guild_lock,
         }
     }
 
-    /// Nothing here talks to an external service, so a venue can never fail on its own.
-    pub fn run(&self, at: &DateTime<Utc>) -> Vec<BattleRoyale> {
-        let starts_at = BattleSchedule::next_battle_datetime(at);
+    /// Returns [`None`] when the guild has nothing to open, which is either a venue that has since
+    /// been unregistered or a round that is already being recruited.
+    ///
+    /// Nothing here talks to an external service, so opening a round can never fail on its own.
+    pub async fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Option<BattleRoyale> {
+        // The venue is read, the round looked up and the round written under one lock, so that the
+        // guild never ends up recruiting two rounds at once
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
 
-        self.battle_royale_venue_repository
-            .get_all()
-            .into_iter()
-            .filter(|battle_royale_venue| {
-                self.battle_royale_repository
-                    .get_by_guild_id(battle_royale_venue.guild_id())
-                    .is_err()
-            })
-            .map(|battle_royale_venue| {
-                self.open_battle_royale(&battle_royale_venue, at, &starts_at)
-            })
-            .collect()
+        let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).ok()?;
+        if self
+            .battle_royale_repository
+            .get_by_guild_id(guild_id)
+            .is_ok()
+        {
+            return None;
+        }
+
+        Some(self.open_battle_royale(&battle_royale_venue, at))
     }
 
     /// Opens a round and enters the guild's champion into it, so that the members have a title to
@@ -54,13 +61,12 @@ impl OpenBattleRoyalesUseCase {
         &self,
         battle_royale_venue: &BattleRoyaleVenue,
         at: &DateTime<Utc>,
-        starts_at: &DateTime<Utc>,
     ) -> BattleRoyale {
         let mut battle_royale = BattleRoyale::open(
             battle_royale_venue.guild_id().to_string(),
             battle_royale_venue.announcement_channel_id().to_string(),
             *at,
-            *starts_at,
+            BattleSchedule::next_battle_datetime(at),
         );
 
         // A guild that has never held a round has no champion yet, which simply leaves the roster

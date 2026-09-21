@@ -1,7 +1,7 @@
 use crate::presentation::common::tokyo_datetime_formatter::format_datetime_in_tokyo;
 use crate::presentation::webhook_logger::WebhookLogger;
-use application::use_case::finish_battle_royales_use_case::{
-    FinishBattleRoyalesUseCase, FinishOutcome, FinishedBattleRoyale,
+use application::use_case::finish_battle_royale_use_case::{
+    FinishBattleRoyaleUseCase, FinishOutcome, FinishedBattleRoyale,
 };
 use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::BattleRoyale;
@@ -89,7 +89,7 @@ impl BattleRoyaleAnnouncer {
             FinishOutcome::NotEnoughCombatants { combatant_count } => {
                 let fluent_args = fluent_args![
                     "combatant-count" => *combatant_count,
-                    "minimum-combatant-count" => FinishBattleRoyalesUseCase::MINIMUM_COMBATANT_COUNT,
+                    "minimum-combatant-count" => FinishBattleRoyaleUseCase::MINIMUM_COMBATANT_COUNT,
                 ];
                 let message = self.fluent_proxy.get_message(
                     "battle-royale--result--not-enough-combatants",

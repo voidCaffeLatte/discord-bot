@@ -38,8 +38,9 @@ pub async fn run(
         return Ok(());
     };
 
-    let use_case_result =
-        clear_battle_royale_test_combatants_use_case.run(&guild_id.to_string(), &Utc::now());
+    let use_case_result = clear_battle_royale_test_combatants_use_case
+        .run(&guild_id.to_string(), &Utc::now())
+        .await;
     let use_case_result = match use_case_result {
         Ok(use_case_result) => use_case_result,
         Err(error) => {

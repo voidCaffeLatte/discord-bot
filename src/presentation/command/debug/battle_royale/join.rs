@@ -92,12 +92,14 @@ pub async fn run(
         return Ok(());
     };
 
-    let use_case_result = join_battle_royale_for_test_use_case.run(
-        &guild_id.to_string(),
-        &arguments.test_name,
-        &arguments.character_profile,
-        &now,
-    );
+    let use_case_result = join_battle_royale_for_test_use_case
+        .run(
+            &guild_id.to_string(),
+            &arguments.test_name,
+            &arguments.character_profile,
+            &now,
+        )
+        .await;
     let use_case_result = match use_case_result {
         Ok(use_case_result) => use_case_result,
         Err(error) => {

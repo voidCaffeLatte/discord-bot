@@ -98,14 +98,16 @@ pub async fn run(
         .or_else(|| interaction.user.global_name.clone())
         .unwrap_or_else(|| interaction.user.name.clone());
 
-    let use_case_result = join_battle_royale_use_case.run(
-        &guild_id.to_string(),
-        &participant_id,
-        &participant_display_name,
-        &arguments.character_name,
-        &arguments.character_profile,
-        &now,
-    );
+    let use_case_result = join_battle_royale_use_case
+        .run(
+            &guild_id.to_string(),
+            &participant_id,
+            &participant_display_name,
+            &arguments.character_name,
+            &arguments.character_profile,
+            &now,
+        )
+        .await;
     let use_case_result = match use_case_result {
         Ok(use_case_result) => use_case_result,
         Err(error) => {

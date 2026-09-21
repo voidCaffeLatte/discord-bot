@@ -4,8 +4,9 @@ use application::gateway::ai_structured_text_generation_gateway::{
 use application::gateway::ai_text_generation_gateway::Message;
 use application::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use application::repository::battle_royale_repository::BattleRoyaleRepository;
-use application::use_case::finish_battle_royales_use_case::{
-    BattleResultData, BattleRoundData, CombatantPlacementData, FinishBattleRoyalesUseCase,
+use application::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
+use application::use_case::finish_battle_royale_use_case::{
+    BattleResultData, BattleRoundData, CombatantPlacementData, FinishBattleRoyaleUseCase,
 };
 use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::BattleRoyale;
@@ -66,10 +67,11 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         FluentResource::try_new(include_str!("../resource/locale/ja-JP.ftl").to_string()).unwrap();
     let mut bundle = FluentBundle::new_concurrent(vec!["ja-JP".parse().unwrap()]);
     bundle.add_resource(resource).unwrap();
-    let use_case = FinishBattleRoyalesUseCase::new(
+    let use_case = FinishBattleRoyaleUseCase::new(
         generator.clone(),
         battles.clone(),
         champions.clone(),
+        Arc::new(BattleRoyaleGuildLock::new()),
         Arc::new(FluentProxy::new(bundle)),
     );
     let now = chrono::Utc::now();
@@ -106,7 +108,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         } else {
             format!("傷{round}：膝の損傷で旋回が苦手")
         };
-        assert!(use_case.run(&starts_at).await.failures.is_empty());
+        assert!(use_case.run("guild", &starts_at).await.is_ok());
         let champion = champions.get("guild").unwrap();
         if round == 5 {
             assert_eq!(champion.character_name(), "魔術師");
@@ -149,8 +151,8 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         }
         battles.set(battle);
         *generator.scar.lock().unwrap() = " ".into();
-        let use_case_result = use_case.run(&starts_at).await;
-        assert_eq!(use_case_result.failures.is_empty(), count == 1);
+        let use_case_result = use_case.run("guild", &starts_at).await;
+        assert_eq!(use_case_result.is_ok(), count == 1);
         assert_eq!(champions.get("guild").unwrap().scars(), before.scars());
     }
 }

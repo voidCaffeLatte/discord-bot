@@ -25,7 +25,8 @@ Battle royale rounds recruit until 21:00 Asia/Tokyo, then freeze and are resolve
 holds 2 to 10 characters, one per participant. Characters last a single round; the winner survives
 as the server's champion, re-enters the next round as an unowned combatant, and gains one scar per
 victory up to three. The battle hour is a domain rule in `BattleSchedule`; `src/scheduler/` only
-decides how often to look.
+decides how often to look, and works every server through on a task of its own so that a battle
+taking minutes to generate never holds up the servers whose rounds are ready.
 
 ## Architecture
 
@@ -47,7 +48,9 @@ shared through `Dependencies`, so nothing in `application/` or `domain/` depends
 reqwest.
 
 All state lives in `DashMap` — provisional, without transaction management. A migration to an RDBMS
-is planned.
+is planned. Until then a battle royale is kept consistent by `BattleRoyaleGuildLock`, which every
+use case taking part in a round holds for the whole of its work, battle generation included, so that
+a server's round, its combatants and its champion are only ever read and written by one task.
 
 ## Setup
 

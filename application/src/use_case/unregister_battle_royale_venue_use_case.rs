@@ -2,12 +2,14 @@ use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRe
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::repository::battle_royale_venue_repository;
 use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
+use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use std::sync::Arc;
 
 pub struct UnregisterBattleRoyaleVenueUseCase {
     battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
     battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
     battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+    battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
 }
 
 impl UnregisterBattleRoyaleVenueUseCase {
@@ -15,15 +17,19 @@ impl UnregisterBattleRoyaleVenueUseCase {
         battle_royale_venue_repository: Arc<dyn BattleRoyaleVenueRepository + Send + Sync>,
         battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
         battle_royale_champion_repository: Arc<dyn BattleRoyaleChampionRepository + Send + Sync>,
+        battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
     ) -> Self {
         Self {
             battle_royale_venue_repository,
             battle_royale_repository,
             battle_royale_champion_repository,
+            battle_royale_guild_lock,
         }
     }
 
-    pub fn run(&self, guild_id: &str) -> Result<UseCaseResult, Error> {
+    pub async fn run(&self, guild_id: &str) -> Result<UseCaseResult, Error> {
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
+
         // Read the venue before removing it, so that the guild can still be told where the battle
         // royale used to be announced
         let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).map_err(

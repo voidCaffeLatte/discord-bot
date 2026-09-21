@@ -1,5 +1,6 @@
 use crate::repository::battle_royale_repository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
+use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
 use domain::model::battle_royale;
 use std::sync::Arc;
@@ -8,16 +9,23 @@ use std::sync::Arc;
 /// scheduled finish.
 pub struct CloseBattleRoyaleUseCase {
     battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
+    battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
 }
 
 impl CloseBattleRoyaleUseCase {
-    pub fn new(battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>) -> Self {
+    pub fn new(
+        battle_royale_repository: Arc<dyn BattleRoyaleRepository + Send + Sync>,
+        battle_royale_guild_lock: Arc<BattleRoyaleGuildLock>,
+    ) -> Self {
         Self {
             battle_royale_repository,
+            battle_royale_guild_lock,
         }
     }
 
-    pub fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Result<UseCaseResult, Error> {
+    pub async fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Result<UseCaseResult, Error> {
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
+
         let mut battle_royale = match self.battle_royale_repository.get_by_guild_id(guild_id) {
             Ok(battle_royale) => battle_royale,
             Err(battle_royale_repository::GetByGuildIdError::EntryNotFound(_)) => {

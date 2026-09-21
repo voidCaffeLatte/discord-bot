@@ -40,7 +40,9 @@ pub async fn run(
         return Ok(());
     };
 
-    let use_case_result = unregister_battle_royale_venue_use_case.run(&guild_id.to_string());
+    let use_case_result = unregister_battle_royale_venue_use_case
+        .run(&guild_id.to_string())
+        .await;
     let use_case_result = match use_case_result {
         Ok(use_case_result) => use_case_result,
         Err(unregister_battle_royale_venue_use_case::Error::VenueNotFound) => {
