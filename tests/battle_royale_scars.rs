@@ -54,7 +54,7 @@ impl AIStructuredTextGenerationGateway<BattleResultData> for Generator {
 }
 
 #[tokio::test]
-async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
+async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
     let battles = Arc::new(InMemoryBattleRoyaleRepository::new());
     let champions = Arc::new(InMemoryBattleRoyaleChampionRepository::new());
     let generator = Arc::new(Generator {
@@ -77,7 +77,7 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
     // has come
     let starts_at = now + chrono::Duration::hours(1);
 
-    for round in 0..8 {
+    for round in 0..6 {
         let mut battle = BattleRoyale::open("guild".into(), "channel".into(), now, starts_at);
         let defender = match champions.get("guild") {
             Ok(champion) => Combatant::new_as_champion(&champion, now),
@@ -100,20 +100,20 @@ async fn scars_survive_defences_stop_at_five_and_reset_on_a_new_champion() {
             ))
             .unwrap();
         battles.set(battle);
-        *generator.winner.lock().unwrap() = if round == 7 { 2 } else { 1 };
-        *generator.scar.lock().unwrap() = if round == 6 {
+        *generator.winner.lock().unwrap() = if round == 5 { 2 } else { 1 };
+        *generator.scar.lock().unwrap() = if round == 4 {
             String::new()
         } else {
             format!("傷{round}：膝の損傷で旋回が苦手")
         };
         assert!(use_case.run(&starts_at).await.failures.is_empty());
         let champion = champions.get("guild").unwrap();
-        if round == 7 {
+        if round == 5 {
             assert_eq!(champion.character_name(), "魔術師");
-            assert_eq!(champion.scars(), &["傷7：膝の損傷で旋回が苦手"]);
+            assert_eq!(champion.scars(), &["傷5：膝の損傷で旋回が苦手"]);
         } else {
             assert_eq!(champion.character_profile(), "完全再生する騎士");
-            assert_eq!(champion.scars().len(), (round + 1).min(5));
+            assert_eq!(champion.scars().len(), (round + 1).min(3));
             assert_eq!(champion.scars()[0], "傷0：膝の損傷で旋回が苦手");
             if round > 0 {
                 assert!(

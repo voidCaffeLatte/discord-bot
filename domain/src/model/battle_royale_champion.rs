@@ -19,7 +19,7 @@ pub struct BattleRoyaleChampion {
 }
 
 impl BattleRoyaleChampion {
-    pub const MAXIMUM_SCAR_COUNT: usize = 5;
+    pub const MAXIMUM_SCAR_COUNT: usize = 3;
     pub const MAXIMUM_SCAR_LENGTH: usize = 120;
 
     /// Scars are permanent while this character holds the throne.

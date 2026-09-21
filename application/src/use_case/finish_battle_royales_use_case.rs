@@ -285,7 +285,7 @@ pub struct BattleRoyaleFailure {
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub struct BattleResultData {
     /// One new lasting weakness of the winner caused by this battle, in Japanese (1–120 characters).
-    /// Return an empty string if the winner already has five scars. Never repeat existing scars.
+    /// Return an empty string if the winner already has three scars. Never repeat existing scars.
     pub winner_scar: String,
 
     /// A short name of the place the battle is fought in.

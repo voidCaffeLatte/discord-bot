@@ -24,7 +24,7 @@ not per sub-command. `/debug` is compiled out of release builds under `#[cfg(deb
 Battle royale rounds recruit until 21:00 Asia/Tokyo, then freeze and are resolved by the AI. A round
 holds 2 to 10 characters, one per participant. Characters last a single round; the winner survives
 as the server's champion, re-enters the next round as an unowned combatant, and gains one scar per
-victory up to five. The battle hour is a domain rule in `BattleSchedule`; `src/scheduler/` only
+victory up to three. The battle hour is a domain rule in `BattleSchedule`; `src/scheduler/` only
 decides how often to look.
 
 ## Architecture
