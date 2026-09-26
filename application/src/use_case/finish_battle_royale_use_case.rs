@@ -52,63 +52,85 @@ impl FinishBattleRoyaleUseCase {
     }
 
     /// Returns [`None`] when the guild has no round waiting to be fought out, which is either a
-    /// guild that is not holding one or a round still recruiting towards its battle hour.
+    /// guild that is not holding one, a round still recruiting towards its battle hour, a round
+    /// another task is already fighting out, or a round dropped while its battle was generated.
     ///
-    /// The guild is locked for the whole battle, generation included, so that no round is opened
-    /// before the character that won this one is on the throne.
+    /// The guild is locked only while the round is claimed and while it is settled, never while
+    /// the battle is generated, so that its members are told straight away that the round has
+    /// closed rather than being kept waiting for minutes. The claimed round stays on the board
+    /// until it is settled, which is what keeps a new round from being opened before the
+    /// character that won this one is on the throne.
     pub async fn run(
         &self,
         guild_id: &str,
         at: &DateTime<Utc>,
     ) -> Result<Option<FinishedBattleRoyale>, BattleRoyaleFailure> {
-        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
-
-        let Ok(battle_royale) = self.battle_royale_repository.get_by_guild_id(guild_id) else {
+        let Some(battle_royale) = self.start_fighting(guild_id, at).await else {
             return Ok(None);
         };
-        if !battle_royale.is_closed(at) {
+
+        let combatant_count = battle_royale.combatants().len();
+        let generated_battle_result = if combatant_count < Self::MINIMUM_COMBATANT_COUNT {
+            None
+        } else {
+            // The roster is capped as it is entered, so every combatant on it fights
+            Some(
+                self.generate_battle_result(battle_royale.combatants())
+                    .await,
+            )
+        };
+
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
+
+        let Some(battle_royale) = self.settle(battle_royale) else {
             return Ok(None);
-        }
+        };
 
-        self.finish_battle_royale(battle_royale, at).await.map(Some)
-    }
-
-    async fn finish_battle_royale(
-        &self,
-        mut battle_royale: BattleRoyale,
-        at: &DateTime<Utc>,
-    ) -> Result<FinishedBattleRoyale, BattleRoyaleFailure> {
-        // The round is dropped whether or not the battle could be generated, so that a failure
-        // never blocks the next round from being held. Its combatants go with it, which is what
-        // makes every round start from an empty roster.
-        battle_royale.finish();
-        self.battle_royale_repository.remove(battle_royale.id());
-
-        if battle_royale.combatants().len() < Self::MINIMUM_COMBATANT_COUNT {
-            let combatant_count = battle_royale.combatants().len();
-            return Ok(FinishedBattleRoyale {
+        match generated_battle_result {
+            None => Ok(Some(FinishedBattleRoyale {
                 battle_royale,
                 outcome: FinishOutcome::NotEnoughCombatants { combatant_count },
-            });
-        }
-
-        // The roster is capped as it is entered, so every combatant on it fights
-        let combatants = battle_royale.combatants().to_vec();
-
-        match self.generate_battle_result(&combatants).await {
-            Ok((battle_result, winner_scar)) => {
+            })),
+            Some(Ok((battle_result, winner_scar))) => {
                 self.crown_champion(battle_royale.guild_id(), &battle_result, &winner_scar, at);
 
-                Ok(FinishedBattleRoyale {
+                Ok(Some(FinishedBattleRoyale {
                     battle_royale,
                     outcome: FinishOutcome::Fought(battle_result),
-                })
+                }))
             }
-            Err(error) => Err(BattleRoyaleFailure {
+            Some(Err(error)) => Err(BattleRoyaleFailure {
                 battle_royale,
                 error,
             }),
         }
+    }
+
+    async fn start_fighting(&self, guild_id: &str, at: &DateTime<Utc>) -> Option<BattleRoyale> {
+        let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
+
+        let mut battle_royale = self
+            .battle_royale_repository
+            .get_by_guild_id(guild_id)
+            .ok()?;
+        battle_royale.start_fighting(at).ok()?;
+        self.battle_royale_repository.set(battle_royale.clone());
+
+        Some(battle_royale)
+    }
+
+    /// Takes the round off the board, or returns [`None`] when it is no longer there, which is a
+    /// venue unregistered while the battle was generated and so a battle nobody is waiting for.
+    ///
+    /// The round is dropped whether or not the battle could be generated, so that a failure never
+    /// blocks the next round from being held. Its combatants go with it, which is what makes every
+    /// round start from an empty roster.
+    fn settle(&self, mut battle_royale: BattleRoyale) -> Option<BattleRoyale> {
+        self.battle_royale_repository.get(battle_royale.id()).ok()?;
+        self.battle_royale_repository.remove(battle_royale.id());
+        battle_royale.finish();
+
+        Some(battle_royale)
     }
 
     /// Remembers the combatant left standing, so that the guild's next round can field it.

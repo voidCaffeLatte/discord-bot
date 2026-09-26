@@ -5,10 +5,13 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 /// Serializes everything that touches one guild's battle royale, so that the round, the combatants
 /// entered into it and the guild's champion are only ever read and written by a single task.
 ///
-/// A round is held by reading state, deciding on it and writing it back, and those steps are spread
-/// over an await whenever the battle itself is generated. Every use case that takes part in a round
-/// therefore holds the guild's lock for the whole of its work, which is what keeps a command and
-/// the scheduler from resolving the same round twice or losing a combatant entered while it ran.
+/// Every use case that takes part in a round holds the guild's lock while it reads state, decides on
+/// it and writes it back, which is what keeps a command and the scheduler from losing a combatant
+/// entered while the other ran.
+///
+/// The lock is never held across the generation of a battle, which can take minutes. The round is
+/// claimed as fighting before it and settled after it instead, each under a lock of its own, so
+/// that every other use case sees the round closed and answers straight away.
 ///
 /// Guilds lock independently of one another, so holding one guild's round never delays another's.
 #[derive(Default)]

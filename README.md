@@ -49,8 +49,9 @@ reqwest.
 
 All state lives in `DashMap` — provisional, without transaction management. A migration to an RDBMS
 is planned. Until then a battle royale is kept consistent by `BattleRoyaleGuildLock`, which every
-use case taking part in a round holds for the whole of its work, battle generation included, so that
-a server's round, its combatants and its champion are only ever read and written by one task.
+use case taking part in a round holds while it reads and writes a server's round, its combatants
+and its champion. Battle generation runs outside the lock: the round is first claimed as fighting,
+which closes it to everything else, and settled under the lock again once the battle is back.
 
 ## Setup
 
