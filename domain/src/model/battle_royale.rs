@@ -120,7 +120,21 @@ impl BattleRoyale {
     }
 
     pub fn is_closed(&self, at: &DateTime<Utc>) -> bool {
-        self.phase == Phase::Finished || *at >= self.starts_at
+        self.phase != Phase::Recruiting || *at >= self.starts_at
+    }
+
+    /// Claims a closed round for its battle, so that only one task ever fights it out.
+    pub fn start_fighting(&mut self, at: &DateTime<Utc>) -> Result<(), StartFightingError> {
+        if self.phase != Phase::Recruiting {
+            return Err(StartFightingError::AlreadyStarted);
+        }
+        if !self.is_closed(at) {
+            return Err(StartFightingError::StillRecruiting);
+        }
+
+        self.phase = Phase::Fighting;
+
+        Ok(())
     }
 
     pub fn finish(&mut self) {
@@ -193,6 +207,15 @@ pub enum RemoveTestCombatantsError {
 pub enum CloseError {
     #[error("battle royale is already closed")]
     AlreadyClosed,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum StartFightingError {
+    #[error("battle royale is still recruiting")]
+    StillRecruiting,
+
+    #[error("battle royale has already started fighting")]
+    AlreadyStarted,
 }
 
 #[cfg(test)]
@@ -504,6 +527,49 @@ mod tests {
 
         let error = battle_royale
             .register_combatant(combatant("user1", "a swordsman", tokyo(21, 40)))
+            .unwrap_err();
+
+        assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
+    }
+
+    #[test]
+    fn start_fighting_should_close_the_round() {
+        let mut battle_royale = battle_royale();
+
+        battle_royale.start_fighting(&tokyo(22, 0)).unwrap();
+
+        assert_eq!(*battle_royale.phase(), Phase::Fighting);
+        assert!(battle_royale.is_closed(&tokyo(21, 10)));
+    }
+
+    #[test]
+    fn start_fighting_should_be_rejected_before_the_battle_starts() {
+        let mut battle_royale = battle_royale();
+
+        let error = battle_royale.start_fighting(&tokyo(21, 59)).unwrap_err();
+
+        assert!(matches!(error, StartFightingError::StillRecruiting));
+        assert_eq!(*battle_royale.phase(), Phase::Recruiting);
+    }
+
+    // A round claimed by one task must not be fought out a second time by another
+    #[test]
+    fn start_fighting_should_be_rejected_once_started() {
+        let mut battle_royale = battle_royale();
+        battle_royale.start_fighting(&tokyo(22, 0)).unwrap();
+
+        let error = battle_royale.start_fighting(&tokyo(22, 1)).unwrap_err();
+
+        assert!(matches!(error, StartFightingError::AlreadyStarted));
+    }
+
+    #[test]
+    fn register_combatant_should_be_rejected_once_fighting() {
+        let mut battle_royale = battle_royale();
+        battle_royale.start_fighting(&tokyo(22, 0)).unwrap();
+
+        let error = battle_royale
+            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
