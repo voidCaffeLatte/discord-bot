@@ -1,8 +1,5 @@
-//! Runs against the Firestore emulator, which `FIRESTORE_EMULATOR_HOST` has to point at:
-//!
-//! ```sh
-//! FIRESTORE_EMULATOR_HOST=localhost:8080 cargo test -p infrastructure -- --ignored
-//! ```
+//! Runs against the Firestore emulator, which `FIRESTORE_EMULATOR_HOST` has to point at.
+//! `task test` starts one for the run.
 
 use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetError, RemoveError,
@@ -13,6 +10,10 @@ use firestore::FirestoreDb;
 use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
 
 async fn repository() -> FirestoreBattleRoyaleVenueRepository {
+    // Without the emulator the client would fall back to the machine's own credentials and reach
+    // a real project
+    std::env::var("FIRESTORE_EMULATOR_HOST")
+        .expect("FIRESTORE_EMULATOR_HOST has to point at the Firestore emulator");
     let firestore_db = FirestoreDb::new("discord-bot-test")
         .await
         .expect("the Firestore emulator has to be reachable");
@@ -32,7 +33,6 @@ fn registered_at() -> DateTime<Utc> {
 }
 
 #[tokio::test]
-#[ignore = "requires the Firestore emulator"]
 async fn a_venue_set_is_got_back_as_it_was() {
     let repository = repository().await;
     let guild_id = guild_id("set");
@@ -53,7 +53,6 @@ async fn a_venue_set_is_got_back_as_it_was() {
 }
 
 #[tokio::test]
-#[ignore = "requires the Firestore emulator"]
 async fn a_venue_set_again_replaces_the_one_before() {
     let repository = repository().await;
     let guild_id = guild_id("replace");
@@ -79,7 +78,6 @@ async fn a_venue_set_again_replaces_the_one_before() {
 }
 
 #[tokio::test]
-#[ignore = "requires the Firestore emulator"]
 async fn a_venue_never_set_is_not_found() {
     let repository = repository().await;
     let guild_id = guild_id("missing");
@@ -95,7 +93,6 @@ async fn a_venue_never_set_is_not_found() {
 }
 
 #[tokio::test]
-#[ignore = "requires the Firestore emulator"]
 async fn a_venue_removed_is_gone() {
     let repository = repository().await;
     let guild_id = guild_id("remove");

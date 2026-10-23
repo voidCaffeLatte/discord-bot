@@ -1,0 +1,36 @@
+version: "3"
+
+vars:
+  FIRESTORE_EMULATOR_IMAGE: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+  FIRESTORE_EMULATOR_CONTAINER: discord-bot-firestore-emulator
+  FIRESTORE_EMULATOR_PORT: "8080"
+
+tasks:
+  test:
+    desc: Run every test, with a Firestore emulator of its own started for the run
+    cmds:
+      # A container left behind by an interrupted run would otherwise hold the name and the port
+      - docker rm --force {{.FIRESTORE_EMULATOR_CONTAINER}} > /dev/null 2>&1 || true
+      - >-
+        docker run --detach --rm
+        --name {{.FIRESTORE_EMULATOR_CONTAINER}}
+        --publish {{.FIRESTORE_EMULATOR_PORT}}:8080
+        {{.FIRESTORE_EMULATOR_IMAGE}}
+        gcloud emulators firestore start --host-port=0.0.0.0:8080
+        > /dev/null
+      - defer: docker stop {{.FIRESTORE_EMULATOR_CONTAINER}} > /dev/null
+      - task: wait-for-firestore-emulator
+      - FIRESTORE_EMULATOR_HOST=localhost:{{.FIRESTORE_EMULATOR_PORT}} cargo test --workspace {{.CLI_ARGS}}
+
+  wait-for-firestore-emulator:
+    internal: true
+    cmds:
+      - |
+        for attempt in $(seq 1 60); do
+          if docker logs {{.FIRESTORE_EMULATOR_CONTAINER}} 2>&1 | grep --quiet "Dev App Server is now running"; then
+            exit 0
+          fi
+          sleep 1
+        done
+        echo "The Firestore emulator did not start within a minute" >&2
+        exit 1
