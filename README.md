@@ -75,9 +75,13 @@ Every variable in `.env.template` is required except `LOGGING_WEB_HOOK_URL`, whi
 Discord webhook, and `DISCORD_BOT_APPLICATION_ID`, which nothing reads at the moment.
 
 `GOOGLE_CLOUD_PROJECT` names the project holding the Firestore database, and
-`GOOGLE_SERVICE_ACCOUNT_KEY` takes the service account key itself as JSON text rather than a path to
-it, so that it can be pasted into a host's variables as it is. The account needs the Cloud Datastore
-User role.
+`GOOGLE_SERVICE_ACCOUNT_KEY_BASE64` takes the service account key itself rather than a path to it,
+encoded in Base64 so that one unquoted line works for direnv, `docker --env-file` and Railway alike.
+The account needs the Cloud Datastore User role.
+
+```bash
+echo "GOOGLE_SERVICE_ACCOUNT_KEY_BASE64=$(base64 --wrap=0 path/to/key.json)" >> .env
+```
 
 ## Development
 
