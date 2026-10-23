@@ -8,6 +8,7 @@ const READ_MAX_RETRIES: usize = 3;
 /// a host without a file system of its own to keep it in.
 pub async fn connect(
     google_cloud_project_id: &str,
+    firestore_database_id: &str,
     service_account_key_json: &str,
 ) -> anyhow::Result<FirestoreDb> {
     let service_account_key = serde_json::from_str(service_account_key_json)?;
@@ -17,6 +18,7 @@ pub async fn connect(
     )
     .await?;
     let firestore_db_options = FirestoreDbOptions {
+        database_id: firestore_database_id.to_string(),
         max_retries: READ_MAX_RETRIES,
         ..FirestoreDbOptions::new(google_cloud_project_id.to_string())
     };

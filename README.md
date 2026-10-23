@@ -74,7 +74,9 @@ direnv loads `.env` and then `.env.development`, so development-only overrides g
 Every variable in `.env.template` is required except `LOGGING_WEB_HOOK_URL`, which sends errors to a
 Discord webhook, and `DISCORD_BOT_APPLICATION_ID`, which nothing reads at the moment.
 
-`GOOGLE_CLOUD_PROJECT` names the project holding the Firestore database, and
+`GOOGLE_CLOUD_PROJECT` names the project holding the Firestore databases, and
+`FIRESTORE_DATABASE_ID` the database to use: `development` locally, as `.env.template` has it, so
+that trying the bot out never touches the data production keeps in a database of its own.
 `GOOGLE_SERVICE_ACCOUNT_KEY_BASE64` takes the service account key itself rather than a path to it,
 encoded in Base64 so that one unquoted line works for direnv, `docker --env-file` and Railway alike.
 The account needs the Cloud Datastore User role.

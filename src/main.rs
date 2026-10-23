@@ -157,6 +157,8 @@ async fn main() {
 
     let google_cloud_project_id = std::env::var("GOOGLE_CLOUD_PROJECT")
         .expect("Environment variable \"GOOGLE_CLOUD_PROJECT\" is specified");
+    let firestore_database_id = std::env::var("FIRESTORE_DATABASE_ID")
+        .expect("Environment variable \"FIRESTORE_DATABASE_ID\" is specified");
     // The key is passed in Base64, so that the JSON reads the same to direnv, `docker --env-file`
     // and any host alike, none of which agree on how to quote it
     let google_service_account_key_base64 = std::env::var("GOOGLE_SERVICE_ACCOUNT_KEY_BASE64")
@@ -166,10 +168,13 @@ async fn main() {
         .ok()
         .and_then(|bytes| String::from_utf8(bytes).ok())
         .expect("Environment variable \"GOOGLE_SERVICE_ACCOUNT_KEY_BASE64\" is valid Base64 of UTF-8 text");
-    let firestore_db =
-        firestore_connection::connect(&google_cloud_project_id, &google_service_account_key)
-            .await
-            .expect("Firestore is reachable with the service account key");
+    let firestore_db = firestore_connection::connect(
+        &google_cloud_project_id,
+        &firestore_database_id,
+        &google_service_account_key,
+    )
+    .await
+    .expect("Firestore is reachable with the service account key");
 
     let battle_royale_venue_repository =
         Arc::new(FirestoreBattleRoyaleVenueRepository::new(firestore_db));
