@@ -1,4 +1,4 @@
-//! Runs against the Firestore emulator at `FIRESTORE_EMULATOR_HOST`, else at `localhost:8080`.
+//! Runs against the Firestore emulator at `FIRESTORE_EMULATOR_HOST`.
 //! `task test` starts one for the run.
 
 use application::repository::battle_royale_venue_repository::{
@@ -13,8 +13,8 @@ use infrastructure::repository::firestore_battle_royale_venue_repository::Firest
 /// The URL and the credentials are both given explicitly, so that the client can never fall back
 /// to the production service or to the machine's own credentials, whatever the environment holds.
 async fn repository() -> FirestoreBattleRoyaleVenueRepository {
-    let emulator_host =
-        std::env::var("FIRESTORE_EMULATOR_HOST").unwrap_or_else(|_| "localhost:8080".to_string());
+    let emulator_host = std::env::var("FIRESTORE_EMULATOR_HOST")
+        .expect("Environment variable \"FIRESTORE_EMULATOR_HOST\" is specified");
     let firestore_db_options = FirestoreDbOptions {
         firebase_api_url: Some(format!("http://{}", emulator_host)),
         ..FirestoreDbOptions::new("discord-bot-test".to_string())
