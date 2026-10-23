@@ -32,17 +32,24 @@ impl UnregisterBattleRoyaleVenueUseCase {
 
         // Read the venue before removing it, so that the guild can still be told where the battle
         // royale used to be announced
-        let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).map_err(
-            |battle_royale_venue_repository::GetError::EntryNotFound(_)| Error::VenueNotFound,
-        )?;
+        let battle_royale_venue = self
+            .battle_royale_venue_repository
+            .get(guild_id)
+            .await
+            .map_err(|error| match error {
+                battle_royale_venue_repository::GetError::EntryNotFound(_) => Error::VenueNotFound,
+                error => Error::StorageError(error.into()),
+            })?;
 
         self.battle_royale_venue_repository
             .remove(guild_id)
-            .map_err(
-                |battle_royale_venue_repository::RemoveError::EntryNotFound(_)| {
+            .await
+            .map_err(|error| match error {
+                battle_royale_venue_repository::RemoveError::EntryNotFound(_) => {
                     Error::VenueNotFound
-                },
-            )?;
+                }
+                error => Error::StorageError(error.into()),
+            })?;
 
         // Drop the round being held, and the combatants entered into it, so that it is never
         // announced to an unregistered channel
@@ -68,4 +75,7 @@ pub struct UseCaseResult {
 pub enum Error {
     #[error("battle royale venue is not found")]
     VenueNotFound,
+
+    #[error("storage error")]
+    StorageError(#[source] anyhow::Error),
 }

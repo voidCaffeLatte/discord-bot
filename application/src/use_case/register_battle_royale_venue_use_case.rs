@@ -1,3 +1,4 @@
+use crate::repository::battle_royale_venue_repository;
 use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
 use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
@@ -25,22 +26,34 @@ impl RegisterBattleRoyaleVenueUseCase {
         guild_id: &str,
         announcement_channel_id: &str,
         at: &DateTime<Utc>,
-    ) -> UseCaseResult {
+    ) -> Result<UseCaseResult, Error> {
         let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
 
-        let is_updated = self.battle_royale_venue_repository.get(guild_id).is_ok();
+        let is_updated = match self.battle_royale_venue_repository.get(guild_id).await {
+            Ok(_) => true,
+            Err(battle_royale_venue_repository::GetError::EntryNotFound(_)) => false,
+            Err(error) => return Err(Error::StorageError(error.into())),
+        };
 
         self.battle_royale_venue_repository
             .set(BattleRoyaleVenue::new(
                 guild_id.to_string(),
                 announcement_channel_id.to_string(),
                 *at,
-            ));
+            ))
+            .await
+            .map_err(|error| Error::StorageError(error.into()))?;
 
-        UseCaseResult { is_updated }
+        Ok(UseCaseResult { is_updated })
     }
 }
 
 pub struct UseCaseResult {
     pub is_updated: bool,
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum Error {
+    #[error("storage error")]
+    StorageError(#[source] anyhow::Error),
 }

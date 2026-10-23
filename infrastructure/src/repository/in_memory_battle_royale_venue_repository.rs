@@ -1,6 +1,7 @@
 use application::repository::battle_royale_venue_repository::{
-    BattleRoyaleVenueRepository, GetError, RemoveError,
+    BattleRoyaleVenueRepository, GetAllError, GetError, RemoveError, SetError,
 };
+use async_trait::async_trait;
 use dashmap::DashMap;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 
@@ -22,8 +23,9 @@ impl InMemoryBattleRoyaleVenueRepository {
     }
 }
 
+#[async_trait]
 impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
-    fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError> {
+    async fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_venues
             .get(&guild_id)
@@ -31,21 +33,23 @@ impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
             .ok_or(GetError::EntryNotFound(guild_id))
     }
 
-    fn get_all(&self) -> Vec<BattleRoyaleVenue> {
-        self.battle_royale_venues
+    async fn get_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
+        Ok(self
+            .battle_royale_venues
             .iter()
             .map(|entry| entry.clone())
-            .collect()
+            .collect())
     }
 
-    fn set(&self, battle_royale_venue: BattleRoyaleVenue) {
+    async fn set(&self, battle_royale_venue: BattleRoyaleVenue) -> Result<(), SetError> {
         self.battle_royale_venues.insert(
             battle_royale_venue.guild_id().to_string(),
             battle_royale_venue,
         );
+        Ok(())
     }
 
-    fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
+    async fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_venues
             .remove(&guild_id)

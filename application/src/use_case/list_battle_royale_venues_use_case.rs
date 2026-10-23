@@ -19,7 +19,16 @@ impl ListBattleRoyaleVenuesUseCase {
 
     /// The venues are only a starting point: a guild whose venue is unregistered before its round
     /// is reached simply has nothing left to open or finish by the time it is.
-    pub fn run(&self) -> Vec<BattleRoyaleVenue> {
-        self.battle_royale_venue_repository.get_all()
+    pub async fn run(&self) -> Result<Vec<BattleRoyaleVenue>, Error> {
+        self.battle_royale_venue_repository
+            .get_all()
+            .await
+            .map_err(|error| Error::StorageError(error.into()))
     }
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum Error {
+    #[error("storage error")]
+    StorageError(#[source] anyhow::Error),
 }

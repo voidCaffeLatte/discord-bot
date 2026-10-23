@@ -150,7 +150,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    async fn new() -> Self {
         let opened_at = Utc::now();
         // The rounds are fought out the way the scheduler does it, which is once their battle
         // hour has come
@@ -163,11 +163,14 @@ impl Fixture {
             generation_started: Notify::new(),
             generation_released: Notify::new(),
         });
-        battle_royale_venues.set(BattleRoyaleVenue::new(
-            "guild".to_string(),
-            "channel".to_string(),
-            opened_at,
-        ));
+        battle_royale_venues
+            .set(BattleRoyaleVenue::new(
+                "guild".to_string(),
+                "channel".to_string(),
+                opened_at,
+            ))
+            .await
+            .unwrap();
         battle_royales.set(battle_royale("guild", &opened_at, &starts_at));
 
         let finish_use_case = Arc::new(FinishBattleRoyaleUseCase::new(
@@ -209,7 +212,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let join_use_case =
         JoinBattleRoyaleUseCase::new(fixture.battle_royales.clone(), fixture.guild_lock.clone());
     let open_use_case = OpenBattleRoyaleUseCase::new(
@@ -248,12 +251,12 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
     // The round stays on the board until it is settled, so no round is opened before the
     // champion it produces is crowned
     let opening = open_use_case.run("guild", &fixture.starts_at);
-    assert!(
+    assert!(matches!(
         tokio::time::timeout(PROMPT_ANSWER_TIMEOUT, opening)
             .await
-            .expect("opening must not wait on the battle being generated")
-            .is_none()
-    );
+            .expect("opening must not wait on the battle being generated"),
+        Ok(None)
+    ));
 
     fixture.generator.generation_released.notify_one();
     assert!(matches!(finishing.await.unwrap(), Ok(Some(_))));
@@ -267,7 +270,7 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
 
 #[tokio::test]
 async fn a_battle_generated_for_an_unregistered_venue_is_discarded() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::new().await;
     let unregister_use_case = UnregisterBattleRoyaleVenueUseCase::new(
         fixture.battle_royale_venues.clone(),
         fixture.battle_royales.clone(),

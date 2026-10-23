@@ -1,5 +1,6 @@
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
+use crate::repository::battle_royale_venue_repository;
 use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
 use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
@@ -34,22 +35,31 @@ impl OpenBattleRoyaleUseCase {
     /// Returns [`None`] when the guild has nothing to open, which is either a venue that has since
     /// been unregistered or a round that is already being recruited.
     ///
-    /// Nothing here talks to an external service, so opening a round can never fail on its own.
-    pub async fn run(&self, guild_id: &str, at: &DateTime<Utc>) -> Option<BattleRoyale> {
+    /// Fails only when the venue cannot be read, which is told apart from a venue that is gone so
+    /// that a guild is never silently skipped over a storage outage.
+    pub async fn run(
+        &self,
+        guild_id: &str,
+        at: &DateTime<Utc>,
+    ) -> Result<Option<BattleRoyale>, Error> {
         // The venue is read, the round looked up and the round written under one lock, so that the
         // guild never ends up recruiting two rounds at once
         let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
 
-        let battle_royale_venue = self.battle_royale_venue_repository.get(guild_id).ok()?;
+        let battle_royale_venue = match self.battle_royale_venue_repository.get(guild_id).await {
+            Ok(battle_royale_venue) => battle_royale_venue,
+            Err(battle_royale_venue_repository::GetError::EntryNotFound(_)) => return Ok(None),
+            Err(error) => return Err(Error::StorageError(error.into())),
+        };
         if self
             .battle_royale_repository
             .get_by_guild_id(guild_id)
             .is_ok()
         {
-            return None;
+            return Ok(None);
         }
 
-        Some(self.open_battle_royale(&battle_royale_venue, at))
+        Ok(Some(self.open_battle_royale(&battle_royale_venue, at)))
     }
 
     /// Opens a round and enters the guild's champion into it, so that the members have a title to
@@ -84,4 +94,10 @@ impl OpenBattleRoyaleUseCase {
 
         battle_royale
     }
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum Error {
+    #[error("storage error")]
+    StorageError(#[source] anyhow::Error),
 }

@@ -1,20 +1,40 @@
+use async_trait::async_trait;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 
+#[async_trait]
 pub trait BattleRoyaleVenueRepository {
-    fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError>;
-    fn get_all(&self) -> Vec<BattleRoyaleVenue>;
-    fn set(&self, battle_royale_venue: BattleRoyaleVenue);
-    fn remove(&self, guild_id: &str) -> Result<(), RemoveError>;
+    async fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError>;
+    async fn get_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError>;
+    async fn set(&self, battle_royale_venue: BattleRoyaleVenue) -> Result<(), SetError>;
+    async fn remove(&self, guild_id: &str) -> Result<(), RemoveError>;
 }
 
 #[derive(thiserror::Error, Debug)]
 pub enum GetError {
     #[error("entry not found")]
     EntryNotFound(String),
+
+    #[error("unexpected storage failure")]
+    Unexpected(#[source] anyhow::Error),
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum GetAllError {
+    #[error("unexpected storage failure")]
+    Unexpected(#[source] anyhow::Error),
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum SetError {
+    #[error("unexpected storage failure")]
+    Unexpected(#[source] anyhow::Error),
 }
 
 #[derive(thiserror::Error, Debug)]
 pub enum RemoveError {
     #[error("entry not found")]
     EntryNotFound(String),
+
+    #[error("unexpected storage failure")]
+    Unexpected(#[source] anyhow::Error),
 }

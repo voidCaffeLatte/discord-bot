@@ -56,6 +56,7 @@ pub async fn run(
                 .await?;
             return Ok(());
         }
+        Err(error) => return Err(error.into()),
     };
 
     info!("Unregistered guild {} as a battle royale venue", guild_id);

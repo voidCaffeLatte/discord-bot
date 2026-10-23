@@ -45,7 +45,22 @@ impl BattleRoyaleScheduler {
         loop {
             tokio::time::sleep(Self::TICK_INTERVAL).await;
 
-            for battle_royale_venue in self.list_battle_royale_venues_use_case.run() {
+            let battle_royale_venues = match self.list_battle_royale_venues_use_case.run().await {
+                Ok(battle_royale_venues) => battle_royale_venues,
+                Err(error) => {
+                    // The venues are looked up afresh on the next tick, so a lookup that fails only
+                    // delays the guilds by one interval
+                    self.battle_royale_announcer
+                        .report_error(
+                            &anyhow::Error::new(error)
+                                .context("Failed to list the battle royale venues"),
+                        )
+                        .await;
+                    continue;
+                }
+            };
+
+            for battle_royale_venue in battle_royale_venues {
                 let guild_id = battle_royale_venue.guild_id().to_string();
 
                 // A guild whose turn is still running is left to finish it, rather than being given
@@ -79,12 +94,22 @@ impl BattleRoyaleScheduler {
     }
 
     async fn open_battle_royale(&self, http: &Arc<Http>, guild_id: &str) {
-        let Some(battle_royale) = self
+        let battle_royale = match self
             .open_battle_royale_use_case
             .run(guild_id, &Utc::now())
             .await
-        else {
-            return;
+        {
+            Ok(Some(battle_royale)) => battle_royale,
+            Ok(None) => return,
+            Err(error) => {
+                self.battle_royale_announcer
+                    .report_error(&anyhow::Error::new(error).context(format!(
+                        "Failed to open a battle royale in guild {}",
+                        guild_id
+                    )))
+                    .await;
+                return;
+            }
         };
 
         info!(

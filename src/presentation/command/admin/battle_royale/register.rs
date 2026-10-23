@@ -73,7 +73,7 @@ pub async fn run(
             &announcement_channel_id.to_string(),
             &now,
         )
-        .await;
+        .await?;
 
     if use_case_result.is_updated {
         info!(
