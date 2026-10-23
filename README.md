@@ -37,7 +37,7 @@ src/presentation/ Discord command and modal handlers, announcers
 src/scheduler/    Background tasks for the recurring features
 application/      Use cases, and the gateway/repository traits they depend on
 domain/           Models and value objects holding the business rules
-infrastructure/   Trait implementations (API clients, in-memory repositories)
+infrastructure/   Trait implementations (API clients, Firestore and in-memory repositories)
 common/           Fluent proxy, caching, collections
 lib/gemini/       Google Gemini API client
 ```
@@ -47,8 +47,10 @@ only through a gateway or repository trait. Implementations are bound once in `s
 shared through `Dependencies`, so nothing in `application/` or `domain/` depends on Serenity or
 reqwest.
 
-All state lives in `DashMap` — provisional, without transaction management. A migration to an RDBMS
-is planned. Until then a battle royale is kept consistent by `BattleRoyaleGuildLock`, which every
+Battle royale venues live in Firestore, one document per guild in `battle_royale_venues`. Reads are
+retried by the client and writes run in transactions, both up to three times on transient failures.
+All other state lives in `DashMap` — provisional, without transaction management, and moving to
+Firestore one repository at a time. Until then a battle royale is kept consistent by `BattleRoyaleGuildLock`, which every
 use case taking part in a round holds while it reads and writes a server's round, its combatants
 and its champion. Battle generation runs outside the lock: the round is first claimed as fighting,
 which closes it to everything else, and settled under the lock again once the battle is back.
@@ -70,6 +72,11 @@ direnv loads `.env` and then `.env.development`, so development-only overrides g
 
 Every variable in `.env.template` is required except `LOGGING_WEB_HOOK_URL`, which sends errors to a
 Discord webhook, and `DISCORD_BOT_APPLICATION_ID`, which nothing reads at the moment.
+
+`GOOGLE_CLOUD_PROJECT` names the project holding the Firestore database, and
+`GOOGLE_SERVICE_ACCOUNT_KEY` takes the service account key itself as JSON text rather than a path to
+it, so that it can be pasted into a host's variables as it is. The account needs the Cloud Datastore
+User role.
 
 ## Development
 
@@ -98,7 +105,15 @@ boundary. `anyhow::Error` appears only at the presentation boundary, as `Command
 module `random_you_tube_video` registers the command `random-youtube-video`.
 
 **Tests** — unit tests go in `#[cfg(test)]` modules beside the rules they cover. Cross-layer tests
-go in `tests/`, driving a use case against the in-memory repositories and a fake gateway.
+go in `tests/`, driving a use case against the in-memory repositories and a fake gateway. The
+Firestore repositories are tested against the emulator in `infrastructure/tests/`, ignored unless
+asked for:
+
+```bash
+docker run --rm -p 8080:8080 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+    gcloud emulators firestore start --host-port=0.0.0.0:8080
+FIRESTORE_EMULATOR_HOST=localhost:8080 cargo test -p infrastructure -- --ignored
+```
 
 ## Deployment
 
