@@ -108,7 +108,8 @@ module `random_you_tube_video` registers the command `random-youtube-video`.
 **Tests** — unit tests go in `#[cfg(test)]` modules beside the rules they cover. Cross-layer tests
 go in `tests/`, driving a use case against the in-memory repositories and a fake gateway. The
 Firestore repositories are tested in `infrastructure/tests/` against the emulator that
-`FIRESTORE_EMULATOR_HOST` points at, and fail without one rather than reach a real project. Run them
+`FIRESTORE_EMULATOR_HOST` points at (`localhost:8080` by default). Their client is given the emulator's
+URL and anonymous credentials explicitly, so it can never reach a real project. Run them
 through `task test`, which passes what follows `--` on to cargo (`task test -- venue`).
 
 ## Deployment

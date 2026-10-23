@@ -1,4 +1,4 @@
-//! Runs against the Firestore emulator, which `FIRESTORE_EMULATOR_HOST` has to point at.
+//! Runs against the Firestore emulator at `FIRESTORE_EMULATOR_HOST`, else at `localhost:8080`.
 //! `task test` starts one for the run.
 
 use application::repository::battle_royale_venue_repository::{
@@ -6,17 +6,23 @@ use application::repository::battle_royale_venue_repository::{
 };
 use chrono::{DateTime, TimeZone, Utc};
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
-use firestore::FirestoreDb;
+use firestore::gcloud_sdk::google_cloud_auth::credentials::anonymous;
+use firestore::{FirestoreDb, FirestoreDbOptions};
 use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
 
+/// The URL and the credentials are both given explicitly, so that the client can never fall back
+/// to the production service or to the machine's own credentials, whatever the environment holds.
 async fn repository() -> FirestoreBattleRoyaleVenueRepository {
-    // Without the emulator the client would fall back to the machine's own credentials and reach
-    // a real project
-    std::env::var("FIRESTORE_EMULATOR_HOST")
-        .expect("FIRESTORE_EMULATOR_HOST has to point at the Firestore emulator");
-    let firestore_db = FirestoreDb::new("discord-bot-test")
-        .await
-        .expect("the Firestore emulator has to be reachable");
+    let emulator_host =
+        std::env::var("FIRESTORE_EMULATOR_HOST").unwrap_or_else(|_| "localhost:8080".to_string());
+    let firestore_db_options = FirestoreDbOptions {
+        firebase_api_url: Some(format!("http://{}", emulator_host)),
+        ..FirestoreDbOptions::new("discord-bot-test".to_string())
+    };
+    let firestore_db =
+        FirestoreDb::with_options_auth(firestore_db_options, anonymous::Builder::new().build())
+            .await
+            .expect("the Firestore emulator has to be reachable");
     FirestoreBattleRoyaleVenueRepository::new(firestore_db)
 }
 
