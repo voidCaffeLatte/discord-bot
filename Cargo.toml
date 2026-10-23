@@ -27,7 +27,7 @@ rand = "0.10.3"
 chrono = "0.4.45"
 chrono-tz = "0.10.4"
 reqwest = { version = "0.13.5", features = ["json", "form", "query"] }
-base64 = "0.22.1"
+base64 = "0.23.1"
 tracing = "0.1.44"
 dashmap = "6.2.1"
 fluent = "0.17.0"
@@ -40,7 +40,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 toml = "1.1.8"
 
 [dev-dependencies]
-rstest = "0.26"
+rstest = "0.28"
 
 [dependencies]
 common = { path = "./common" }
