@@ -43,6 +43,7 @@
             pkgs.libopus
 
             pkgs.railway
+            pkgs.go-task
           ];
         };
       });
