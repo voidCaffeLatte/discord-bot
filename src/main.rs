@@ -66,6 +66,13 @@ mod scheduler;
 
 #[tokio::main]
 async fn main() {
+    // Serenity's HTTP client compiles in ring and the Google clients aws-lc-rs, which leaves rustls
+    // unable to pick a provider for the clients relying on the process-wide one, such as the
+    // gRPC channel to Firestore. aws-lc-rs is the one the service account key is signed with.
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("No rustls crypto provider is installed before this point");
+
     let lang: LanguageIdentifier = "ja-JP".parse().unwrap();
     let mut bundle = FluentBundle::new_concurrent(vec![lang]);
     let source = std::fs::read_to_string("./resource/locale/ja-JP.ftl")

@@ -665,6 +665,7 @@ dependencies = [
  "infrastructure",
  "rand 0.10.3",
  "reqwest 0.13.5",
+ "rustls 0.23.46",
  "serde_json",
  "serenity",
  "thiserror 2.0.21",
