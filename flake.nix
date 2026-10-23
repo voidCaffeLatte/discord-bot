@@ -36,6 +36,7 @@
           packages = [
             (pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml)
             pkgs.rust-analyzer
+            pkgs.cargo-edit
 
             pkgs.pkg-config
             pkgs.openssl
