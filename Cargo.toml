@@ -38,6 +38,8 @@ iso8601 = "0.6.6"
 async-trait = "0.1.92"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 toml = "1.1.8"
+serenity = "0.12.5"
+rstest = "0.28.0"
 
 [dependencies]
 common = { path = "./common" }
@@ -45,7 +47,7 @@ domain = { path = "./domain" }
 application = { path = "./application" }
 infrastructure = { path = "./infrastructure" }
 gemini = { path = "./lib/gemini" }
-serenity = "0.12.5"
+serenity = { workspace = true }
 rand = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
