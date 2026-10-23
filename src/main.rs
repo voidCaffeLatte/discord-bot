@@ -30,16 +30,17 @@ use dashmap::DashSet;
 use fluent::FluentResource;
 use fluent::concurrent::FluentBundle;
 use gemini::GeminiClient;
+use infrastructure::firestore_connection;
 use infrastructure::gateway::gemini_image_generation_gateway::GeminiImageGenerationGateway;
 use infrastructure::gateway::gemini_text_generation_gateway::GeminiTextGenerationGateway;
 use infrastructure::gateway::twitch::access_token_gateway::AccessTokenGateway;
 use infrastructure::gateway::you_tube;
+use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
 use infrastructure::repository::in_memory_ai_chat_activity_repository::InMemoryAIChatActivityRepository;
 use infrastructure::repository::in_memory_ai_chat_character_repository::InMemoryAIChatCharacterRepository;
 use infrastructure::repository::in_memory_ai_chat_history_repository::InMemoryAIChatHistoryRepository;
 use infrastructure::repository::in_memory_battle_royale_champion_repository::InMemoryBattleRoyaleChampionRepository;
 use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBattleRoyaleRepository;
-use infrastructure::repository::in_memory_battle_royale_venue_repository::InMemoryBattleRoyaleVenueRepository;
 use infrastructure::repository::in_memory_image_generation_activity_repository::InMemoryImageGenerationActivityRepository;
 use serenity::all::{
     Command, CommandInteraction, Context, CreateInteractionResponse,
@@ -152,7 +153,17 @@ async fn main() {
         fluent_proxy.clone(),
     ));
 
-    let battle_royale_venue_repository = Arc::new(InMemoryBattleRoyaleVenueRepository::new());
+    let google_cloud_project_id = std::env::var("GOOGLE_CLOUD_PROJECT")
+        .expect("Environment variable \"GOOGLE_CLOUD_PROJECT\" is specified");
+    let google_service_account_key = std::env::var("GOOGLE_SERVICE_ACCOUNT_KEY")
+        .expect("Environment variable \"GOOGLE_SERVICE_ACCOUNT_KEY\" is specified");
+    let firestore_db =
+        firestore_connection::connect(&google_cloud_project_id, &google_service_account_key)
+            .await
+            .expect("Firestore is reachable with the service account key");
+
+    let battle_royale_venue_repository =
+        Arc::new(FirestoreBattleRoyaleVenueRepository::new(firestore_db));
     let battle_royale_repository = Arc::new(InMemoryBattleRoyaleRepository::new());
     let battle_royale_champion_repository = Arc::new(InMemoryBattleRoyaleChampionRepository::new());
 

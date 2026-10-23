@@ -21,3 +21,4 @@ tracing = { workspace = true }
 iso8601 = { workspace = true }
 toml = { workspace = true }
 firestore = { workspace = true }
+serde_json = { workspace = true }
