@@ -1,4 +1,5 @@
 pub mod firestore_battle_royale_venue_repository;
+mod firestore_support;
 pub mod in_memory_ai_chat_activity_repository;
 pub mod in_memory_ai_chat_character_repository;
 pub mod in_memory_ai_chat_history_repository;

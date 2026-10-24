@@ -1,11 +1,13 @@
+use crate::repository::firestore_support::{
+    from_firestore_instant, into_backoff_error, into_firestore_instant, transaction_options,
+};
 use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetAllError, GetError, RemoveError, SetError,
 };
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
-use firestore::errors::{BackoffError, FirestoreError};
-use firestore::{FirestoreDb, FirestoreInstant, FirestoreTransactionOptions};
+use firestore::errors::FirestoreError;
+use firestore::{FirestoreDb, FirestoreInstant};
 use serde::{Deserialize, Serialize};
 
 /// Each venue is a document keyed by its guild ID, so that a guild can never hold two venues.
@@ -16,20 +18,8 @@ pub struct FirestoreBattleRoyaleVenueRepository {
 impl FirestoreBattleRoyaleVenueRepository {
     const COLLECTION_NAME: &'static str = "battle_royale_venues";
 
-    /// Reads are retried by the client itself, within the limit it was built with; writes run in
-    /// transactions, which are retried up to this many times when they are aborted by contention
-    /// or fail transiently.
-    const TRANSACTION_MAX_RETRIES: usize = 3;
-
     pub fn new(firestore_db: FirestoreDb) -> Self {
         Self { firestore_db }
-    }
-
-    fn transaction_options() -> FirestoreTransactionOptions {
-        FirestoreTransactionOptions {
-            max_retries: Self::TRANSACTION_MAX_RETRIES,
-            ..FirestoreTransactionOptions::default()
-        }
     }
 }
 
@@ -89,7 +79,7 @@ impl BattleRoyaleVenueRepository for FirestoreBattleRoyaleVenueRepository {
                         .map_err(into_backoff_error);
                     Box::pin(async move { result })
                 },
-                Self::transaction_options(),
+                transaction_options(),
             )
             .await
             .map_err(|error| SetError::Unexpected(error.into()))
@@ -126,7 +116,7 @@ impl BattleRoyaleVenueRepository for FirestoreBattleRoyaleVenueRepository {
                         Ok(true)
                     })
                 },
-                Self::transaction_options(),
+                transaction_options(),
             )
             .await
             .map_err(|error| RemoveError::Unexpected(error.into()))?;
@@ -136,17 +126,6 @@ impl BattleRoyaleVenueRepository for FirestoreBattleRoyaleVenueRepository {
         } else {
             Err(RemoveError::EntryNotFound(guild_id.to_string()))
         }
-    }
-}
-
-/// Marks the failures that Firestore deems worth another attempt as transient, so that the
-/// transaction running into them is retried rather than given up on.
-fn into_backoff_error(error: FirestoreError) -> BackoffError<FirestoreError> {
-    match &error {
-        FirestoreError::DatabaseError(database_error) if database_error.retry_possible => {
-            BackoffError::transient(error)
-        }
-        _ => BackoffError::permanent(error),
     }
 }
 
@@ -183,16 +162,4 @@ impl TryFrom<BattleRoyaleVenueDocument> for BattleRoyaleVenue {
             from_firestore_instant(&battle_royale_venue_document.registered_at)?,
         ))
     }
-}
-
-fn into_firestore_instant(date_time: &DateTime<Utc>) -> anyhow::Result<FirestoreInstant> {
-    Ok(FirestoreInstant::new(
-        date_time.timestamp(),
-        i32::try_from(date_time.timestamp_subsec_nanos())?,
-    )?)
-}
-
-fn from_firestore_instant(firestore_instant: &FirestoreInstant) -> anyhow::Result<DateTime<Utc>> {
-    let nanoseconds = i64::try_from(firestore_instant.as_nanosecond())?;
-    Ok(DateTime::from_timestamp_nanos(nanoseconds))
 }
