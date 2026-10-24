@@ -4,6 +4,8 @@ vars:
   FIRESTORE_EMULATOR_IMAGE: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
   FIRESTORE_EMULATOR_CONTAINER: discord-bot-firestore-emulator
   FIRESTORE_EMULATOR_PORT: "8080"
+  PRODUCTION_RAILWAY_ENVIRONMENT: production
+  PRODUCTION_ENVIRONMENT_FILE: .env.production
 
 tasks:
   test:
@@ -34,3 +36,25 @@ tasks:
         done
         echo "The Firestore emulator did not start within a minute" >&2
         exit 1
+
+  production:update-variables:
+    desc: Set the variables in {{.PRODUCTION_ENVIRONMENT_FILE}} on the production Railway environment
+    preconditions:
+      - sh: test -f {{.PRODUCTION_ENVIRONMENT_FILE}}
+        msg: "{{.PRODUCTION_ENVIRONMENT_FILE}} does not exist"
+    cmds:
+      # Keys removed from the file are left on Railway; delete them with `railway variable delete`
+      - |
+        set --
+        while IFS= read -r line || [ -n "$line" ]; do
+          case "$line" in
+            '' | '#'*) continue ;;
+          esac
+          set -- "$@" "$line"
+        done < {{.PRODUCTION_ENVIRONMENT_FILE}}
+        railway variable set --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} "$@" {{.CLI_ARGS}}
+
+  production:deploy:
+    desc: Deploy the working tree to the production Railway environment
+    cmds:
+      - railway up --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} {{.CLI_ARGS}}
