@@ -263,7 +263,12 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
 
     assert!(fixture.battle_royales.get_by_guild_id("guild").is_err());
     assert_eq!(
-        fixture.champions.get("guild").unwrap().character_name(),
+        fixture
+            .champions
+            .get("guild")
+            .await
+            .unwrap()
+            .character_name(),
         "騎士"
     );
 }
@@ -293,7 +298,7 @@ async fn a_battle_generated_for_an_unregistered_venue_is_discarded() {
     // Nothing is announced to the channel the guild has stopped using, and no champion walks back
     // onto a throne the guild has cleared
     assert!(matches!(finishing.await.unwrap(), Ok(None)));
-    assert!(fixture.champions.get("guild").is_err());
+    assert!(fixture.champions.get("guild").await.is_err());
 }
 
 #[tokio::test]
@@ -331,6 +336,12 @@ async fn guilds_are_held_independently_of_one_another() {
                 .unwrap()
         );
     }
-    assert_eq!(champions.get("guild1").unwrap().character_name(), "騎士");
-    assert_eq!(champions.get("guild2").unwrap().character_name(), "騎士");
+    assert_eq!(
+        champions.get("guild1").await.unwrap().character_name(),
+        "騎士"
+    );
+    assert_eq!(
+        champions.get("guild2").await.unwrap().character_name(),
+        "騎士"
+    );
 }

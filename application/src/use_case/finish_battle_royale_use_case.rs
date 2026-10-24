@@ -1,5 +1,6 @@
 use crate::gateway::ai_structured_text_generation_gateway::AIStructuredTextGenerationGateway;
 use crate::gateway::ai_text_generation_gateway::{Message, Role};
+use crate::repository::battle_royale_champion_repository;
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
@@ -90,13 +91,18 @@ impl FinishBattleRoyaleUseCase {
             None => Ok(Some(FinishedBattleRoyale {
                 battle_royale,
                 outcome: FinishOutcome::NotEnoughCombatants { combatant_count },
+                champion_storage_error: None,
             })),
             Some(Ok((battle_result, winner_scar))) => {
-                self.crown_champion(battle_royale.guild_id(), &battle_result, &winner_scar, at);
+                let champion_storage_error = self
+                    .crown_champion(battle_royale.guild_id(), &battle_result, &winner_scar, at)
+                    .await
+                    .err();
 
                 Ok(Some(FinishedBattleRoyale {
                     battle_royale,
                     outcome: FinishOutcome::Fought(battle_result),
+                    champion_storage_error,
                 }))
             }
             Some(Err(error)) => Err(BattleRoyaleFailure {
@@ -136,23 +142,35 @@ impl FinishBattleRoyaleUseCase {
     /// Remembers the combatant left standing, so that the guild's next round can field it.
     ///
     /// A successful defence keeps the character and its existing scars; a new winner starts fresh.
-    fn crown_champion(
+    async fn crown_champion(
         &self,
         guild_id: &str,
         battle_result: &BattleResult,
         winner_scar: &str,
         at: &DateTime<Utc>,
-    ) {
-        let Some(mut battle_royale_champion) = battle_result.winner().and_then(|winner| {
-            BattleRoyaleChampion::crown(guild_id.to_string(), winner, *at)
-                .or_else(|| self.battle_royale_champion_repository.get(guild_id).ok())
-        }) else {
-            return;
+    ) -> anyhow::Result<()> {
+        let Some(winner) = battle_result.winner() else {
+            return Ok(());
         };
+
+        let mut battle_royale_champion =
+            match BattleRoyaleChampion::crown(guild_id.to_string(), winner, *at) {
+                Some(battle_royale_champion) => battle_royale_champion,
+                None => match self.battle_royale_champion_repository.get(guild_id).await {
+                    Ok(battle_royale_champion) => battle_royale_champion,
+                    Err(battle_royale_champion_repository::GetError::EntryNotFound(_)) => {
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error.into()),
+                },
+            };
 
         battle_royale_champion.add_scar(winner_scar);
         self.battle_royale_champion_repository
-            .set(battle_royale_champion);
+            .set(battle_royale_champion)
+            .await?;
+
+        Ok(())
     }
 
     async fn generate_battle_result(
@@ -289,6 +307,10 @@ impl FinishBattleRoyaleUseCase {
 pub struct FinishedBattleRoyale {
     pub battle_royale: BattleRoyale,
     pub outcome: FinishOutcome,
+
+    /// Set when the battle was fought out but its winner could not be kept as the champion, which
+    /// still leaves the battle worth announcing to the guild that waited on it.
+    pub champion_storage_error: Option<anyhow::Error>,
 }
 
 pub enum FinishOutcome {

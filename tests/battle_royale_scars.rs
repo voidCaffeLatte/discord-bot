@@ -81,7 +81,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
 
     for round in 0..6 {
         let mut battle = BattleRoyale::open("guild".into(), "channel".into(), now, starts_at);
-        let defender = match champions.get("guild") {
+        let defender = match champions.get("guild").await {
             Ok(champion) => Combatant::new_as_champion(&champion, now),
             Err(_) => Combatant::new(
                 "first".into(),
@@ -109,7 +109,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
             format!("傷{round}：膝の損傷で旋回が苦手")
         };
         assert!(use_case.run("guild", &starts_at).await.is_ok());
-        let champion = champions.get("guild").unwrap();
+        let champion = champions.get("guild").await.unwrap();
         if round == 5 {
             assert_eq!(champion.character_name(), "魔術師");
             assert_eq!(champion.scars(), &["傷5：膝の損傷で旋回が苦手"]);
@@ -133,7 +133,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
 
     // Missing scars invalidate a battle without changing the reigning champion.
     for count in [1, 2] {
-        let before = champions.get("guild").unwrap();
+        let before = champions.get("guild").await.unwrap();
         let mut battle = BattleRoyale::open("guild".into(), "channel".into(), now, starts_at);
         battle
             .register_combatant(Combatant::new_as_champion(&before, now))
@@ -153,6 +153,9 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         *generator.scar.lock().unwrap() = " ".into();
         let use_case_result = use_case.run("guild", &starts_at).await;
         assert_eq!(use_case_result.is_ok(), count == 1);
-        assert_eq!(champions.get("guild").unwrap().scars(), before.scars());
+        assert_eq!(
+            champions.get("guild").await.unwrap().scars(),
+            before.scars()
+        );
     }
 }

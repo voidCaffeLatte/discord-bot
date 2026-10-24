@@ -1,6 +1,7 @@
 use application::repository::battle_royale_champion_repository::{
-    BattleRoyaleChampionRepository, GetError, RemoveError,
+    BattleRoyaleChampionRepository, GetError, RemoveError, SetError,
 };
+use async_trait::async_trait;
 use dashmap::DashMap;
 use domain::model::battle_royale_champion::BattleRoyaleChampion;
 
@@ -22,8 +23,9 @@ impl InMemoryBattleRoyaleChampionRepository {
     }
 }
 
+#[async_trait]
 impl BattleRoyaleChampionRepository for InMemoryBattleRoyaleChampionRepository {
-    fn get(&self, guild_id: &str) -> Result<BattleRoyaleChampion, GetError> {
+    async fn get(&self, guild_id: &str) -> Result<BattleRoyaleChampion, GetError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_champions
             .get(&guild_id)
@@ -31,14 +33,15 @@ impl BattleRoyaleChampionRepository for InMemoryBattleRoyaleChampionRepository {
             .ok_or(GetError::EntryNotFound(guild_id))
     }
 
-    fn set(&self, battle_royale_champion: BattleRoyaleChampion) {
+    async fn set(&self, battle_royale_champion: BattleRoyaleChampion) -> Result<(), SetError> {
         self.battle_royale_champions.insert(
             battle_royale_champion.guild_id().to_string(),
             battle_royale_champion,
         );
+        Ok(())
     }
 
-    fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
+    async fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
         let guild_id = guild_id.to_string();
         self.battle_royale_champions
             .remove(&guild_id)

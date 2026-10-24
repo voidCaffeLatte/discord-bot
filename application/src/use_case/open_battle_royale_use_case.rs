@@ -1,3 +1,4 @@
+use crate::repository::battle_royale_champion_repository;
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::repository::battle_royale_venue_repository;
@@ -35,8 +36,9 @@ impl OpenBattleRoyaleUseCase {
     /// Returns [`None`] when the guild has nothing to open, which is either a venue that has since
     /// been unregistered or a round that is already being recruited.
     ///
-    /// Fails only when the venue cannot be read, which is told apart from a venue that is gone so
-    /// that a guild is never silently skipped over a storage outage.
+    /// Fails only when the venue or the champion cannot be read, which is told apart from one that
+    /// is not there so that a guild is never silently skipped over a storage outage, nor its
+    /// champion silently dropped from the round.
     pub async fn run(
         &self,
         guild_id: &str,
@@ -59,7 +61,9 @@ impl OpenBattleRoyaleUseCase {
             return Ok(None);
         }
 
-        Ok(Some(self.open_battle_royale(&battle_royale_venue, at)))
+        self.open_battle_royale(&battle_royale_venue, at)
+            .await
+            .map(Some)
     }
 
     /// Opens a round and enters the guild's champion into it, so that the members have a title to
@@ -67,11 +71,11 @@ impl OpenBattleRoyaleUseCase {
     ///
     /// The moment its battle is fought follows from the moment the round opens, which is what lets
     /// a round opened at any moment still be recruited towards the next battle.
-    fn open_battle_royale(
+    async fn open_battle_royale(
         &self,
         battle_royale_venue: &BattleRoyaleVenue,
         at: &DateTime<Utc>,
-    ) -> BattleRoyale {
+    ) -> Result<BattleRoyale, Error> {
         let mut battle_royale = BattleRoyale::open(
             battle_royale_venue.guild_id().to_string(),
             battle_royale_venue.announcement_channel_id().to_string(),
@@ -81,18 +85,23 @@ impl OpenBattleRoyaleUseCase {
 
         // A guild that has never held a round has no champion yet, which simply leaves the roster
         // empty the way it was before
-        if let Ok(battle_royale_champion) = self
+        match self
             .battle_royale_champion_repository
             .get(battle_royale_venue.guild_id())
+            .await
         {
-            battle_royale
-                .register_combatant(Combatant::new_as_champion(&battle_royale_champion, *at))
-                .expect("a round that has just opened is recruiting and its roster is empty");
+            Ok(battle_royale_champion) => {
+                battle_royale
+                    .register_combatant(Combatant::new_as_champion(&battle_royale_champion, *at))
+                    .expect("a round that has just opened is recruiting and its roster is empty");
+            }
+            Err(battle_royale_champion_repository::GetError::EntryNotFound(_)) => {}
+            Err(error) => return Err(Error::StorageError(error.into())),
         }
 
         self.battle_royale_repository.set(battle_royale.clone());
 
-        battle_royale
+        Ok(battle_royale)
     }
 }
 

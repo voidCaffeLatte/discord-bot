@@ -138,7 +138,7 @@ impl BattleRoyaleScheduler {
     }
 
     async fn finish_battle_royale(&self, http: &Arc<Http>, guild_id: &str) {
-        let finished_battle_royale = match self
+        let mut finished_battle_royale = match self
             .finish_battle_royale_use_case
             .run(guild_id, &Utc::now())
             .await
@@ -162,6 +162,17 @@ impl BattleRoyaleScheduler {
                 return;
             }
         };
+
+        // The champion is reported rather than announced, since the battle itself was fought out
+        // and is still what the guild is waiting on
+        if let Some(champion_storage_error) = finished_battle_royale.champion_storage_error.take() {
+            self.battle_royale_announcer
+                .report_error(&champion_storage_error.context(format!(
+                    "Failed to keep the champion of the battle royale in guild {}",
+                    guild_id
+                )))
+                .await;
+        }
 
         match &finished_battle_royale.outcome {
             FinishOutcome::Fought(battle_result) => info!(

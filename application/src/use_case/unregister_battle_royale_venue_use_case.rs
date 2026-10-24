@@ -1,3 +1,4 @@
+use crate::repository::battle_royale_champion_repository;
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::repository::battle_royale_venue_repository;
@@ -41,6 +42,18 @@ impl UnregisterBattleRoyaleVenueUseCase {
                 error => Error::StorageError(error.into()),
             })?;
 
+        // Drop the champion before the venue, so that a guild registering again months later
+        // starts over instead of having a character it has long forgotten walk back onto the
+        // throne, and so that a failure here leaves the venue in place to be unregistered again
+        match self
+            .battle_royale_champion_repository
+            .remove(guild_id)
+            .await
+        {
+            Ok(()) | Err(battle_royale_champion_repository::RemoveError::EntryNotFound(_)) => {}
+            Err(error) => return Err(Error::StorageError(error.into())),
+        }
+
         self.battle_royale_venue_repository
             .remove(guild_id)
             .await
@@ -56,10 +69,6 @@ impl UnregisterBattleRoyaleVenueUseCase {
         if let Ok(battle_royale) = self.battle_royale_repository.get_by_guild_id(guild_id) {
             self.battle_royale_repository.remove(battle_royale.id());
         }
-
-        // Drop the champion as well, so that a guild registering again months later starts over
-        // instead of having a character it has long forgotten walk back onto the throne
-        let _ = self.battle_royale_champion_repository.remove(guild_id);
 
         Ok(UseCaseResult {
             announcement_channel_id: battle_royale_venue.announcement_channel_id().to_string(),
