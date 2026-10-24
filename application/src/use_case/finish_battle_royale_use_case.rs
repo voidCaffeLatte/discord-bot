@@ -1,6 +1,5 @@
 use crate::gateway::ai_structured_text_generation_gateway::AIStructuredTextGenerationGateway;
 use crate::gateway::ai_text_generation_gateway::{Message, Role};
-use crate::repository::battle_royale_champion_repository;
 use crate::repository::battle_royale_champion_repository::BattleRoyaleChampionRepository;
 use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
@@ -140,8 +139,6 @@ impl FinishBattleRoyaleUseCase {
     }
 
     /// Remembers the combatant left standing, so that the guild's next round can field it.
-    ///
-    /// A successful defence keeps the character and its existing scars; a new winner starts fresh.
     async fn crown_champion(
         &self,
         guild_id: &str,
@@ -154,17 +151,7 @@ impl FinishBattleRoyaleUseCase {
         };
 
         let mut battle_royale_champion =
-            match BattleRoyaleChampion::crown(guild_id.to_string(), winner, *at) {
-                Some(battle_royale_champion) => battle_royale_champion,
-                None => match self.battle_royale_champion_repository.get(guild_id).await {
-                    Ok(battle_royale_champion) => battle_royale_champion,
-                    Err(battle_royale_champion_repository::GetError::EntryNotFound(_)) => {
-                        return Ok(());
-                    }
-                    Err(error) => return Err(error.into()),
-                },
-            };
-
+            BattleRoyaleChampion::crown(guild_id.to_string(), winner, *at);
         battle_royale_champion.add_scar(winner_scar);
         self.battle_royale_champion_repository
             .set(battle_royale_champion)

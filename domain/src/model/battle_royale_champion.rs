@@ -1,4 +1,3 @@
-use crate::value_object::battle_royale::combatant::Combatant;
 use crate::value_object::battle_royale::combatant_placement::CombatantPlacement;
 use chrono::{DateTime, Utc};
 
@@ -8,6 +7,8 @@ use chrono::{DateTime, Utc};
 /// Only the character is remembered, never the participant who entered it: the champion fights on
 /// under [`Combatant::CHAMPION_PARTICIPANT_ID`] so that its former owner is free to enter a new
 /// character of their own.
+///
+/// [`Combatant::CHAMPION_PARTICIPANT_ID`]: crate::value_object::battle_royale::combatant::Combatant::CHAMPION_PARTICIPANT_ID
 #[derive(Clone, Debug)]
 pub struct BattleRoyaleChampion {
     guild_id: String,
@@ -52,24 +53,23 @@ impl BattleRoyaleChampion {
         }
     }
 
-    /// Returns [`None`] when the reigning champion won its own defence, which leaves the guild with
-    /// the record it already has rather than crowning the very same character again.
+    /// The winner keeps the scars it entered the battle with, which only a reigning champion ever
+    /// has, so that a successful defence carries them on while a new winner starts fresh.
     pub fn crown(
         guild_id: String,
         combatant_placement: &CombatantPlacement,
         crowned_at: DateTime<Utc>,
-    ) -> Option<Self> {
-        if combatant_placement.participant_id() == Combatant::CHAMPION_PARTICIPANT_ID {
-            return None;
+    ) -> Self {
+        Self {
+            scars: combatant_placement.scars().to_vec(),
+            ..Self::new(
+                guild_id,
+                combatant_placement.participant_display_name().to_string(),
+                combatant_placement.character_name().to_string(),
+                combatant_placement.character_profile().to_string(),
+                crowned_at,
+            )
         }
-
-        Some(Self::new(
-            guild_id,
-            combatant_placement.participant_display_name().to_string(),
-            combatant_placement.character_name().to_string(),
-            combatant_placement.character_profile().to_string(),
-            crowned_at,
-        ))
     }
 
     pub fn guild_id(&self) -> &str {
@@ -92,6 +92,7 @@ impl BattleRoyaleChampion {
         self.character_profile.as_str()
     }
 
+    /// The moment the character last won the throne, which a successful defence moves forward.
     pub fn crowned_at(&self) -> &DateTime<Utc> {
         &self.crowned_at
     }
@@ -100,6 +101,7 @@ impl BattleRoyaleChampion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::value_object::battle_royale::combatant::Combatant;
     use chrono::TimeZone;
 
     fn tokyo(hour: u32, minute: u32) -> DateTime<Utc> {
@@ -126,8 +128,7 @@ mod tests {
             "guild1".to_string(),
             &combatant_placement("user1"),
             tokyo(22, 0),
-        )
-        .unwrap();
+        );
 
         assert_eq!(battle_royale_champion.guild_id(), "guild1");
         assert_eq!(
@@ -136,19 +137,32 @@ mod tests {
         );
         assert_eq!(battle_royale_champion.character_name(), "a hero");
         assert_eq!(battle_royale_champion.character_profile(), "a swordsman");
+        assert!(battle_royale_champion.scars().is_empty());
         assert_eq!(*battle_royale_champion.crowned_at(), tokyo(22, 0));
     }
 
-    // The champion holds the throne until a member takes it, so defending it changes nothing
     #[test]
-    fn crown_should_leave_the_record_untouched_when_the_champion_defended_its_title() {
-        assert!(
-            BattleRoyaleChampion::crown(
-                "guild1".to_string(),
-                &combatant_placement(Combatant::CHAMPION_PARTICIPANT_ID),
-                tokyo(22, 0),
-            )
-            .is_none()
+    fn crown_should_carry_the_scars_on_and_move_the_crowning_forward_when_the_champion_defended_its_title()
+     {
+        let mut reigning_battle_royale_champion = BattleRoyaleChampion::new(
+            "guild1".to_string(),
+            "participant".to_string(),
+            "a hero".to_string(),
+            "a swordsman".to_string(),
+            tokyo(21, 0),
         );
+        reigning_battle_royale_champion.add_scar("a scarred knee");
+        let combatant_placement = CombatantPlacement::from_combatant(
+            &Combatant::new_as_champion(&reigning_battle_royale_champion, tokyo(21, 30)),
+            1,
+            "epilogue".to_string(),
+        );
+
+        let battle_royale_champion =
+            BattleRoyaleChampion::crown("guild1".to_string(), &combatant_placement, tokyo(22, 0));
+
+        assert_eq!(battle_royale_champion.character_name(), "a hero");
+        assert_eq!(battle_royale_champion.scars(), &["a scarred knee"]);
+        assert_eq!(*battle_royale_champion.crowned_at(), tokyo(22, 0));
     }
 }
