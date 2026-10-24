@@ -51,7 +51,8 @@ tasks:
       - task: set-production-variables
         vars:
           RAILWAY_ARGUMENTS: --skip-deploys
-      - railway up --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} {{.CLI_ARGS}}
+      # Resources kept out of Git, such as resource/character.toml, still have to reach production; .railwayignore decides what stays behind
+      - railway up --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} --no-gitignore {{.CLI_ARGS}}
 
   set-production-variables:
     internal: true
