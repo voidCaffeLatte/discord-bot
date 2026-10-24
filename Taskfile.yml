@@ -39,6 +39,22 @@ tasks:
 
   production:update-variables:
     desc: Set the variables in {{.PRODUCTION_ENVIRONMENT_FILE}} on the production Railway environment
+    cmds:
+      - task: set-production-variables
+        vars:
+          RAILWAY_ARGUMENTS: "{{.CLI_ARGS}}"
+
+  production:deploy:
+    desc: Set the variables in {{.PRODUCTION_ENVIRONMENT_FILE}} and deploy the working tree to the production Railway environment
+    cmds:
+      # The deployment below picks the variables up, so letting the update trigger one of its own would deploy twice
+      - task: set-production-variables
+        vars:
+          RAILWAY_ARGUMENTS: --skip-deploys
+      - railway up --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} {{.CLI_ARGS}}
+
+  set-production-variables:
+    internal: true
     preconditions:
       - sh: test -f {{.PRODUCTION_ENVIRONMENT_FILE}}
         msg: "{{.PRODUCTION_ENVIRONMENT_FILE}} does not exist"
@@ -52,9 +68,4 @@ tasks:
           esac
           set -- "$@" "$line"
         done < {{.PRODUCTION_ENVIRONMENT_FILE}}
-        railway variable set --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} "$@" {{.CLI_ARGS}}
-
-  production:deploy:
-    desc: Deploy the working tree to the production Railway environment
-    cmds:
-      - railway up --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} {{.CLI_ARGS}}
+        railway variable set --environment {{.PRODUCTION_RAILWAY_ENVIRONMENT}} "$@" {{.RAILWAY_ARGUMENTS}}
