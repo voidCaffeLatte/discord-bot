@@ -47,7 +47,8 @@ only through a gateway or repository trait. Implementations are bound once in `s
 shared through `Dependencies`, so nothing in `application/` or `domain/` depends on Serenity or
 reqwest.
 
-Battle royale venues live in Firestore, one document per guild in `battle_royale_venues`. Reads are
+Battle royale venues and champions live in Firestore, one document per guild in
+`battle_royale_venues` and `battle_royale_champions` respectively. Reads are
 retried by the client and writes run in transactions, both up to three times on transient failures.
 All other state lives in `DashMap` — provisional, without transaction management, and moving to
 Firestore one repository at a time. Until then a battle royale is kept consistent by `BattleRoyaleGuildLock`, which every

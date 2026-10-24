@@ -37,11 +37,11 @@ use infrastructure::gateway::gemini_image_generation_gateway::GeminiImageGenerat
 use infrastructure::gateway::gemini_text_generation_gateway::GeminiTextGenerationGateway;
 use infrastructure::gateway::twitch::access_token_gateway::AccessTokenGateway;
 use infrastructure::gateway::you_tube;
+use infrastructure::repository::firestore_battle_royale_champion_repository::FirestoreBattleRoyaleChampionRepository;
 use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
 use infrastructure::repository::in_memory_ai_chat_activity_repository::InMemoryAIChatActivityRepository;
 use infrastructure::repository::in_memory_ai_chat_character_repository::InMemoryAIChatCharacterRepository;
 use infrastructure::repository::in_memory_ai_chat_history_repository::InMemoryAIChatHistoryRepository;
-use infrastructure::repository::in_memory_battle_royale_champion_repository::InMemoryBattleRoyaleChampionRepository;
 use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBattleRoyaleRepository;
 use infrastructure::repository::in_memory_image_generation_activity_repository::InMemoryImageGenerationActivityRepository;
 use serenity::all::{
@@ -183,10 +183,12 @@ async fn main() {
     .await
     .expect("Firestore is reachable with the service account key");
 
-    let battle_royale_venue_repository =
-        Arc::new(FirestoreBattleRoyaleVenueRepository::new(firestore_db));
+    let battle_royale_venue_repository = Arc::new(FirestoreBattleRoyaleVenueRepository::new(
+        firestore_db.clone(),
+    ));
     let battle_royale_repository = Arc::new(InMemoryBattleRoyaleRepository::new());
-    let battle_royale_champion_repository = Arc::new(InMemoryBattleRoyaleChampionRepository::new());
+    let battle_royale_champion_repository =
+        Arc::new(FirestoreBattleRoyaleChampionRepository::new(firestore_db));
 
     // Every use case that takes part in a round shares this lock, which is what keeps a guild's
     // round, its combatants and its champion consistent however many of them run at once
