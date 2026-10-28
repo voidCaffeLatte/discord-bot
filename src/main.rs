@@ -75,6 +75,7 @@ async fn main() {
 
     let lang: LanguageIdentifier = "ja-JP".parse().unwrap();
     let mut bundle = FluentBundle::new_concurrent(vec![lang]);
+    bundle.set_use_isolating(false); // Japanese-only, no bidirectional text needed
     let source = std::fs::read_to_string("./resource/locale/ja-JP.ftl")
         .expect("File \"./resource/locale/ja-JP.ftl\" exists and can be read");
     let resource = FluentResource::try_new(source)
@@ -86,7 +87,6 @@ async fn main() {
             "Can create Fluent resource from File \"./resource/locale/ja-JP.override.ftl\"",
         );
         bundle.add_resource_overriding(resource);
-        bundle.set_use_isolating(false); // Japanese-only, no bidirectional text needed
     }
     let fluent_proxy = Arc::new(FluentProxy::new(bundle));
 
