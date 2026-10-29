@@ -11,7 +11,7 @@ gemini = { path = "../lib/gemini" }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
 reqwest = { workspace = true }
 serde = { workspace = true }
 schemars = { workspace = true }

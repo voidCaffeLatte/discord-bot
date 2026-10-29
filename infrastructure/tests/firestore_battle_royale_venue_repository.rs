@@ -6,7 +6,7 @@ mod common;
 use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetError, RemoveError,
 };
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, Duration, TimeZone, Utc};
 use common::guild_id;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
@@ -104,4 +104,101 @@ async fn a_venue_removed_is_gone() {
         repository.remove(&guild_id).await,
         Err(RemoveError::EntryNotFound(_))
     ));
+}
+
+fn listed_at() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 10, 29, 12, 0, 0).unwrap()
+}
+
+fn is_listed(battle_royale_venues: &[BattleRoyaleVenue], guild_id: &str) -> bool {
+    battle_royale_venues
+        .iter()
+        .any(|battle_royale_venue| battle_royale_venue.guild_id() == guild_id)
+}
+
+// The venues are written through a repository of their own, whose writes the cache of the one
+// listing them never hears of, so that whether a listing is cached shows in whether they are listed
+#[tokio::test]
+async fn venues_listed_again_within_30_minutes_are_the_cached_ones() {
+    let writing_repository = repository().await;
+    let repository = repository().await;
+    let guild_id = guild_id("cached");
+
+    repository.get_all(&listed_at()).await.unwrap();
+    writing_repository
+        .set(BattleRoyaleVenue::new(
+            guild_id.clone(),
+            "channel".to_string(),
+            registered_at(),
+        ))
+        .await
+        .unwrap();
+
+    let battle_royale_venues = repository
+        .get_all(&(listed_at() + Duration::minutes(30)))
+        .await
+        .unwrap();
+    assert!(!is_listed(&battle_royale_venues, &guild_id));
+}
+
+#[tokio::test]
+async fn venues_listed_again_after_30_minutes_are_queried_afresh() {
+    let writing_repository = repository().await;
+    let repository = repository().await;
+    let guild_id = guild_id("expired");
+
+    repository.get_all(&listed_at()).await.unwrap();
+    writing_repository
+        .set(BattleRoyaleVenue::new(
+            guild_id.clone(),
+            "channel".to_string(),
+            registered_at(),
+        ))
+        .await
+        .unwrap();
+
+    let battle_royale_venues = repository
+        .get_all(&(listed_at() + Duration::minutes(30) + Duration::seconds(1)))
+        .await
+        .unwrap();
+    assert!(is_listed(&battle_royale_venues, &guild_id));
+}
+
+#[tokio::test]
+async fn a_venue_set_is_listed_right_after() {
+    let repository = repository().await;
+    let guild_id = guild_id("set-listed");
+
+    repository.get_all(&listed_at()).await.unwrap();
+    repository
+        .set(BattleRoyaleVenue::new(
+            guild_id.clone(),
+            "channel".to_string(),
+            registered_at(),
+        ))
+        .await
+        .unwrap();
+
+    let battle_royale_venues = repository.get_all(&listed_at()).await.unwrap();
+    assert!(is_listed(&battle_royale_venues, &guild_id));
+}
+
+#[tokio::test]
+async fn a_venue_removed_is_not_listed_right_after() {
+    let repository = repository().await;
+    let guild_id = guild_id("remove-listed");
+    repository
+        .set(BattleRoyaleVenue::new(
+            guild_id.clone(),
+            "channel".to_string(),
+            registered_at(),
+        ))
+        .await
+        .unwrap();
+
+    repository.get_all(&listed_at()).await.unwrap();
+    repository.remove(&guild_id).await.unwrap();
+
+    let battle_royale_venues = repository.get_all(&listed_at()).await.unwrap();
+    assert!(!is_listed(&battle_royale_venues, &guild_id));
 }
