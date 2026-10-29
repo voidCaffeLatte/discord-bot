@@ -57,7 +57,7 @@ async fn a_venue_set_again_replaces_the_one_before() {
             .unwrap();
     }
 
-    let battle_royale_venues = repository.get_all().await.unwrap();
+    let battle_royale_venues = repository.get_all(&Utc::now()).await.unwrap();
     let guild_venues: Vec<_> = battle_royale_venues
         .iter()
         .filter(|battle_royale_venue| battle_royale_venue.guild_id() == guild_id)

@@ -45,7 +45,11 @@ impl BattleRoyaleScheduler {
         loop {
             tokio::time::sleep(Self::TICK_INTERVAL).await;
 
-            let battle_royale_venues = match self.list_battle_royale_venues_use_case.run().await {
+            let battle_royale_venues = match self
+                .list_battle_royale_venues_use_case
+                .run(&Utc::now())
+                .await
+            {
                 Ok(battle_royale_venues) => battle_royale_venues,
                 Err(error) => {
                     // The venues are looked up afresh on the next tick, so a lookup that fails only

@@ -2,6 +2,7 @@ use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetAllError, GetError, RemoveError, SetError,
 };
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 
@@ -33,7 +34,7 @@ impl BattleRoyaleVenueRepository for InMemoryBattleRoyaleVenueRepository {
             .ok_or(GetError::EntryNotFound(guild_id))
     }
 
-    async fn get_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
+    async fn get_all(&self, _at: &DateTime<Utc>) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
         Ok(self
             .battle_royale_venues
             .iter()

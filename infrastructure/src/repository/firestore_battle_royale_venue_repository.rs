@@ -5,6 +5,7 @@ use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetAllError, GetError, RemoveError, SetError,
 };
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use firestore::errors::FirestoreError;
 use firestore::{FirestoreDb, FirestoreInstant};
@@ -42,7 +43,7 @@ impl BattleRoyaleVenueRepository for FirestoreBattleRoyaleVenueRepository {
             .map_err(GetError::Unexpected)
     }
 
-    async fn get_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
+    async fn get_all(&self, _at: &DateTime<Utc>) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
         let battle_royale_venue_documents = self
             .firestore_db
             .fluent()
