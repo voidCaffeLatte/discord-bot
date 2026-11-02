@@ -6,7 +6,7 @@ mod common;
 use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetError, RemoveError,
 };
-use chrono::{DateTime, Duration, TimeZone, Utc};
+use chrono::{DateTime, TimeZone, Utc};
 use common::guild_id;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use infrastructure::repository::firestore_battle_royale_venue_repository::FirestoreBattleRoyaleVenueRepository;
@@ -57,7 +57,7 @@ async fn a_venue_set_again_replaces_the_one_before() {
             .unwrap();
     }
 
-    let battle_royale_venues = repository.get_all(&Utc::now()).await.unwrap();
+    let battle_royale_venues = repository.get_all().await.unwrap();
     let guild_venues: Vec<_> = battle_royale_venues
         .iter()
         .filter(|battle_royale_venue| battle_royale_venue.guild_id() == guild_id)
@@ -106,10 +106,6 @@ async fn a_venue_removed_is_gone() {
     ));
 }
 
-fn listed_at() -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 10, 29, 12, 0, 0).unwrap()
-}
-
 fn is_listed(battle_royale_venues: &[BattleRoyaleVenue], guild_id: &str) -> bool {
     battle_royale_venues
         .iter()
@@ -119,12 +115,12 @@ fn is_listed(battle_royale_venues: &[BattleRoyaleVenue], guild_id: &str) -> bool
 // The venues are written through a repository of their own, whose writes the cache of the one
 // listing them never hears of, so that whether a listing is cached shows in whether they are listed
 #[tokio::test]
-async fn venues_listed_again_within_30_minutes_are_the_cached_ones() {
+async fn venues_listed_again_are_the_cached_ones() {
     let writing_repository = repository().await;
     let repository = repository().await;
     let guild_id = guild_id("cached");
 
-    repository.get_all(&listed_at()).await.unwrap();
+    repository.get_all().await.unwrap();
     writing_repository
         .set(BattleRoyaleVenue::new(
             guild_id.clone(),
@@ -134,34 +130,8 @@ async fn venues_listed_again_within_30_minutes_are_the_cached_ones() {
         .await
         .unwrap();
 
-    let battle_royale_venues = repository
-        .get_all(&(listed_at() + Duration::minutes(30)))
-        .await
-        .unwrap();
+    let battle_royale_venues = repository.get_all().await.unwrap();
     assert!(!is_listed(&battle_royale_venues, &guild_id));
-}
-
-#[tokio::test]
-async fn venues_listed_again_after_30_minutes_are_queried_afresh() {
-    let writing_repository = repository().await;
-    let repository = repository().await;
-    let guild_id = guild_id("expired");
-
-    repository.get_all(&listed_at()).await.unwrap();
-    writing_repository
-        .set(BattleRoyaleVenue::new(
-            guild_id.clone(),
-            "channel".to_string(),
-            registered_at(),
-        ))
-        .await
-        .unwrap();
-
-    let battle_royale_venues = repository
-        .get_all(&(listed_at() + Duration::minutes(30) + Duration::seconds(1)))
-        .await
-        .unwrap();
-    assert!(is_listed(&battle_royale_venues, &guild_id));
 }
 
 #[tokio::test]
@@ -169,7 +139,7 @@ async fn a_venue_set_is_listed_right_after() {
     let repository = repository().await;
     let guild_id = guild_id("set-listed");
 
-    repository.get_all(&listed_at()).await.unwrap();
+    repository.get_all().await.unwrap();
     repository
         .set(BattleRoyaleVenue::new(
             guild_id.clone(),
@@ -179,7 +149,7 @@ async fn a_venue_set_is_listed_right_after() {
         .await
         .unwrap();
 
-    let battle_royale_venues = repository.get_all(&listed_at()).await.unwrap();
+    let battle_royale_venues = repository.get_all().await.unwrap();
     assert!(is_listed(&battle_royale_venues, &guild_id));
 }
 
@@ -196,9 +166,113 @@ async fn a_venue_removed_is_not_listed_right_after() {
         .await
         .unwrap();
 
-    repository.get_all(&listed_at()).await.unwrap();
+    repository.get_all().await.unwrap();
     repository.remove(&guild_id).await.unwrap();
 
-    let battle_royale_venues = repository.get_all(&listed_at()).await.unwrap();
+    let battle_royale_venues = repository.get_all().await.unwrap();
     assert!(!is_listed(&battle_royale_venues, &guild_id));
+}
+
+fn venue(guild_id: &str, announcement_channel_id: &str) -> BattleRoyaleVenue {
+    BattleRoyaleVenue::new(
+        guild_id.to_string(),
+        announcement_channel_id.to_string(),
+        registered_at(),
+    )
+}
+
+#[tokio::test]
+async fn a_venue_got_again_is_the_cached_one() {
+    let writing_repository = repository().await;
+    let repository = repository().await;
+    let guild_id = guild_id("got-cached");
+    writing_repository
+        .set(venue(&guild_id, "old channel"))
+        .await
+        .unwrap();
+    repository.get(&guild_id).await.unwrap();
+
+    writing_repository
+        .set(venue(&guild_id, "new channel"))
+        .await
+        .unwrap();
+
+    let battle_royale_venue = repository.get(&guild_id).await.unwrap();
+    assert_eq!(battle_royale_venue.announcement_channel_id(), "old channel");
+}
+
+#[tokio::test]
+async fn a_venue_set_after_being_got_is_got_right_after() {
+    let repository = repository().await;
+    let guild_id = guild_id("set-got");
+    repository
+        .set(venue(&guild_id, "old channel"))
+        .await
+        .unwrap();
+    repository.get(&guild_id).await.unwrap();
+
+    repository
+        .set(venue(&guild_id, "new channel"))
+        .await
+        .unwrap();
+
+    let battle_royale_venue = repository.get(&guild_id).await.unwrap();
+    assert_eq!(battle_royale_venue.announcement_channel_id(), "new channel");
+}
+
+#[tokio::test]
+async fn a_venue_removed_after_being_got_is_not_found_right_after() {
+    let repository = repository().await;
+    let guild_id = guild_id("remove-got");
+    repository.set(venue(&guild_id, "channel")).await.unwrap();
+    repository.get(&guild_id).await.unwrap();
+
+    repository.remove(&guild_id).await.unwrap();
+
+    assert!(matches!(
+        repository.get(&guild_id).await,
+        Err(GetError::EntryNotFound(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_venue_not_found_is_found_once_it_has_been_set() {
+    let writing_repository = repository().await;
+    let repository = repository().await;
+    let guild_id = guild_id("not-found");
+    assert!(matches!(
+        repository.get(&guild_id).await,
+        Err(GetError::EntryNotFound(_))
+    ));
+
+    writing_repository
+        .set(venue(&guild_id, "channel"))
+        .await
+        .unwrap();
+
+    assert!(repository.get(&guild_id).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_venue_set_leaves_the_venue_got_for_another_guild_cached() {
+    let writing_repository = repository().await;
+    let repository = repository().await;
+    let guild_id = guild_id("other-guild");
+    writing_repository
+        .set(venue(&guild_id, "old channel"))
+        .await
+        .unwrap();
+    repository.get(&guild_id).await.unwrap();
+
+    writing_repository
+        .set(venue(&guild_id, "new channel"))
+        .await
+        .unwrap();
+    repository
+        .set(venue(&format!("{}-other", guild_id), "channel"))
+        .await
+        .unwrap();
+
+    let battle_royale_venue = repository.get(&guild_id).await.unwrap();
+    assert_eq!(battle_royale_venue.announcement_channel_id(), "old channel");
 }

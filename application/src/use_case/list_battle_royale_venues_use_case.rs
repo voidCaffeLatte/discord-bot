@@ -1,5 +1,4 @@
 use crate::repository::battle_royale_venue_repository::BattleRoyaleVenueRepository;
-use chrono::{DateTime, Utc};
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use std::sync::Arc;
 
@@ -20,9 +19,9 @@ impl ListBattleRoyaleVenuesUseCase {
 
     /// The venues are only a starting point: a guild whose venue is unregistered before its round
     /// is reached simply has nothing left to open or finish by the time it is.
-    pub async fn run(&self, at: &DateTime<Utc>) -> Result<Vec<BattleRoyaleVenue>, Error> {
+    pub async fn run(&self) -> Result<Vec<BattleRoyaleVenue>, Error> {
         self.battle_royale_venue_repository
-            .get_all(at)
+            .get_all()
             .await
             .map_err(|error| Error::StorageError(error.into()))
     }

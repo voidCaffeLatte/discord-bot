@@ -5,8 +5,7 @@ use application::repository::battle_royale_venue_repository::{
     BattleRoyaleVenueRepository, GetAllError, GetError, RemoveError, SetError,
 };
 use async_trait::async_trait;
-use chrono::{DateTime, Duration, Utc};
-use common::cached_value::CachedValue;
+use dashmap::DashMap;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use firestore::errors::FirestoreError;
 use firestore::{FirestoreDb, FirestoreInstant};
@@ -15,37 +14,68 @@ use tokio::sync::RwLock;
 
 /// Each venue is a document keyed by its guild ID, so that a guild can never hold two venues.
 ///
-/// The venues got all at once are kept for a while, since the scheduler lists them on every tick
-/// while they rarely change. They are dropped whenever a venue is set or removed through this
-/// repository, so that its own writes are seen right away.
+/// The venue got for a guild and the venues listed are kept apart with no expiry, since the scheduler
+/// asks for both on every tick while they rarely change. Both are dropped whenever a venue is set or
+/// removed through this repository, which is enough only while the bot runs as a single process and
+/// nothing else writes the documents.
 pub struct FirestoreBattleRoyaleVenueRepository {
     firestore_db: FirestoreDb,
-    cache: RwLock<Cache>,
+    guild_caches: DashMap<String, GuildCache>,
+    list_cache: RwLock<ListCache>,
 }
 
-struct Cache {
+/// Outlives the venue it holds, since a get still in flight when the venue goes has to find the
+/// generation it started from has passed.
+#[derive(Default)]
+struct GuildCache {
     generation: u64,
-    battle_royale_venues: Option<CachedValue<Vec<BattleRoyaleVenue>>>,
+    battle_royale_venue: Option<BattleRoyaleVenue>,
+}
+
+#[derive(Default)]
+struct ListCache {
+    generation: u64,
+    battle_royale_venues: Option<Vec<BattleRoyaleVenue>>,
 }
 
 impl FirestoreBattleRoyaleVenueRepository {
     const COLLECTION_NAME: &'static str = "battle_royale_venues";
-    const CACHE_AVAILABLE_MINUTES: i64 = 30;
 
     pub fn new(firestore_db: FirestoreDb) -> Self {
         Self {
             firestore_db,
-            cache: RwLock::new(Cache {
-                generation: 0,
-                battle_royale_venues: None,
-            }),
+            guild_caches: DashMap::new(),
+            list_cache: RwLock::new(ListCache::default()),
         }
     }
 
-    async fn invalidate_cache(&self) {
-        let mut cache = self.cache.write().await;
-        cache.generation += 1;
-        cache.battle_royale_venues = None;
+    async fn invalidate_caches(&self, guild_id: &str) {
+        {
+            let mut guild_cache = self.guild_caches.entry(guild_id.to_string()).or_default();
+            guild_cache.generation += 1;
+            guild_cache.battle_royale_venue = None;
+        }
+
+        let mut list_cache = self.list_cache.write().await;
+        list_cache.generation += 1;
+        list_cache.battle_royale_venues = None;
+    }
+
+    async fn get_document(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError> {
+        let battle_royale_venue_document = self
+            .firestore_db
+            .fluent()
+            .select()
+            .by_id_in(Self::COLLECTION_NAME)
+            .obj::<BattleRoyaleVenueDocument>()
+            .one(guild_id)
+            .await
+            .map_err(|error| GetError::Unexpected(error.into()))?
+            .ok_or_else(|| GetError::EntryNotFound(guild_id.to_string()))?;
+
+        battle_royale_venue_document
+            .try_into()
+            .map_err(GetError::Unexpected)
     }
 
     async fn query_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
@@ -138,62 +168,61 @@ impl FirestoreBattleRoyaleVenueRepository {
 #[async_trait]
 impl BattleRoyaleVenueRepository for FirestoreBattleRoyaleVenueRepository {
     async fn get(&self, guild_id: &str) -> Result<BattleRoyaleVenue, GetError> {
-        let battle_royale_venue_document = self
-            .firestore_db
-            .fluent()
-            .select()
-            .by_id_in(Self::COLLECTION_NAME)
-            .obj::<BattleRoyaleVenueDocument>()
-            .one(guild_id)
-            .await
-            .map_err(|error| GetError::Unexpected(error.into()))?
-            .ok_or_else(|| GetError::EntryNotFound(guild_id.to_string()))?;
+        let generation = match self.guild_caches.get(guild_id) {
+            Some(guild_cache) => {
+                if let Some(battle_royale_venue) = &guild_cache.battle_royale_venue {
+                    return Ok(battle_royale_venue.clone());
+                }
+                guild_cache.generation
+            }
+            None => 0,
+        };
 
-        battle_royale_venue_document
-            .try_into()
-            .map_err(GetError::Unexpected)
+        let battle_royale_venue = self.get_document(guild_id).await?;
+
+        // A write finishing while the venue was being read may not be reflected in it, so it is
+        // kept only when no write has finished since
+        let mut guild_cache = self.guild_caches.entry(guild_id.to_string()).or_default();
+        if guild_cache.generation == generation {
+            guild_cache.battle_royale_venue = Some(battle_royale_venue.clone());
+        }
+
+        Ok(battle_royale_venue)
     }
 
-    async fn get_all(&self, at: &DateTime<Utc>) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
+    async fn get_all(&self) -> Result<Vec<BattleRoyaleVenue>, GetAllError> {
         let generation = {
-            let cache = self.cache.read().await;
-            if let Some(battle_royale_venues) = cache
-                .battle_royale_venues
-                .as_ref()
-                .and_then(|battle_royale_venues| battle_royale_venues.available_value(at))
-            {
+            let list_cache = self.list_cache.read().await;
+            if let Some(battle_royale_venues) = &list_cache.battle_royale_venues {
                 return Ok(battle_royale_venues.clone());
             }
-            cache.generation
+            list_cache.generation
         };
 
         let battle_royale_venues = self.query_all().await?;
 
         // A write finishing while the venues were being queried may not be reflected in them, so
         // they are kept only when no write has finished since
-        let mut cache = self.cache.write().await;
-        if cache.generation == generation {
-            cache.battle_royale_venues = Some(CachedValue::new(
-                battle_royale_venues.clone(),
-                *at,
-                Duration::minutes(Self::CACHE_AVAILABLE_MINUTES),
-            ));
+        let mut list_cache = self.list_cache.write().await;
+        if list_cache.generation == generation {
+            list_cache.battle_royale_venues = Some(battle_royale_venues.clone());
         }
 
         Ok(battle_royale_venues)
     }
 
-    // The cache is dropped even when the write fails, since a failure does not tell whether the
+    // The caches are dropped even when the write fails, since a failure does not tell whether the
     // write reached Firestore, as when the reply to a committed transaction is lost
     async fn set(&self, battle_royale_venue: BattleRoyaleVenue) -> Result<(), SetError> {
+        let guild_id = battle_royale_venue.guild_id().to_string();
         let result = self.set_document(battle_royale_venue).await;
-        self.invalidate_cache().await;
+        self.invalidate_caches(&guild_id).await;
         result
     }
 
     async fn remove(&self, guild_id: &str) -> Result<(), RemoveError> {
         let result = self.remove_document(guild_id).await;
-        self.invalidate_cache().await;
+        self.invalidate_caches(guild_id).await;
         result
     }
 }
