@@ -225,10 +225,10 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
 
     let finishing = fixture.start_finishing().await;
 
-    let late_participant_id = UserId("late".into());
+    let late_user_id = UserId("late".into());
     let joining = join_use_case.run(
         "guild",
-        &late_participant_id,
+        &late_user_id,
         "late member",
         "剣士",
         "遅れた剣士",

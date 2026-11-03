@@ -38,7 +38,7 @@ pub async fn run(
         return Ok(());
     };
 
-    let participant_id = UserId(interaction.user.id.to_string());
+    let user_id = UserId(interaction.user.id.to_string());
     let participant_display_name = interaction
         .member
         .as_ref()
@@ -47,7 +47,7 @@ pub async fn run(
         .unwrap_or_else(|| interaction.user.name.clone());
 
     let use_case_result = leave_battle_royale_use_case
-        .run(&guild_id.to_string(), &participant_id, &Utc::now())
+        .run(&guild_id.to_string(), &user_id, &Utc::now())
         .await;
     let use_case_result = match use_case_result {
         Ok(use_case_result) => use_case_result,

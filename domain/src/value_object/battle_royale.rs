@@ -5,4 +5,5 @@ pub mod battle_stage;
 pub mod combatant;
 pub mod combatant_kind;
 pub mod combatant_placement;
+pub mod participant_id;
 pub mod phase;

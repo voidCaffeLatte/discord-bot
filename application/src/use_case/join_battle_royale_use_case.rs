@@ -32,7 +32,7 @@ impl JoinBattleRoyaleUseCase {
     pub async fn run(
         &self,
         guild_id: &str,
-        participant_id: &UserId,
+        user_id: &UserId,
         participant_display_name: &str,
         character_name: &str,
         character_profile: &str,
@@ -48,7 +48,7 @@ impl JoinBattleRoyaleUseCase {
         };
 
         let combatant = Combatant::new(
-            participant_id.clone(),
+            user_id.clone(),
             participant_display_name.to_string(),
             character_name.to_string(),
             character_profile.to_string(),

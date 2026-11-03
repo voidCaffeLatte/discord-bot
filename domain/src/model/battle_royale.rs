@@ -1,4 +1,5 @@
 use crate::value_object::battle_royale::combatant::Combatant;
+use crate::value_object::battle_royale::participant_id::ParticipantId;
 use crate::value_object::battle_royale::phase::Phase;
 use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Utc};
@@ -74,18 +75,19 @@ impl BattleRoyale {
 
     pub fn remove_combatant(
         &mut self,
-        participant_id: &UserId,
+        user_id: &UserId,
         at: &DateTime<Utc>,
     ) -> Result<(), RemoveCombatantError> {
         if self.is_closed(at) {
             return Err(RemoveCombatantError::AlreadyClosed);
         }
 
+        let participant_id = ParticipantId::Member(user_id.clone());
         let registered_index = self
             .combatants
             .iter()
             .position(|registered_combatant| {
-                registered_combatant.participant_id() == participant_id
+                registered_combatant.participant_id() == &participant_id
             })
             .ok_or(RemoveCombatantError::CombatantNotFound)?;
         self.combatants.remove(registered_index);
@@ -243,12 +245,12 @@ mod tests {
     }
 
     fn combatant(
-        participant_id: &str,
+        user_id: &str,
         character_profile: &str,
         registered_at: DateTime<Utc>,
     ) -> Combatant {
         Combatant::new(
-            UserId(participant_id.to_string()),
+            UserId(user_id.to_string()),
             "participant".to_string(),
             "a hero".to_string(),
             character_profile.to_string(),
@@ -406,7 +408,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(battle_royale.combatants().len(), 1);
-        assert_eq!(battle_royale.combatants()[0].participant_id().0, "user2");
+        assert_eq!(
+            battle_royale.combatants()[0].participant_id(),
+            &ParticipantId::Member(UserId("user2".to_string()))
+        );
     }
 
     #[test]
@@ -438,7 +443,10 @@ mod tests {
 
         assert_eq!(removed_count, 2);
         assert_eq!(battle_royale.combatants().len(), 1);
-        assert_eq!(battle_royale.combatants()[0].participant_id().0, "user1");
+        assert_eq!(
+            battle_royale.combatants()[0].participant_id(),
+            &ParticipantId::Member(UserId("user1".to_string()))
+        );
     }
 
     // Only the stand-ins are swept away, so the champion stays to defend its title

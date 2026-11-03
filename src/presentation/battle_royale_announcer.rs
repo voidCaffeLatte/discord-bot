@@ -427,7 +427,7 @@ mod tests {
     use domain::value_object::battle_royale::battle_round::BattleRound;
     use domain::value_object::battle_royale::battle_stage::BattleStage;
     use domain::value_object::battle_royale::combatant_placement::CombatantPlacement;
-    use domain::value_object::user_id::UserId;
+    use domain::value_object::battle_royale::participant_id::ParticipantId;
     use fluent::FluentResource;
     use fluent::concurrent::FluentBundle;
     use unic_langid::LanguageIdentifier;
@@ -462,7 +462,7 @@ mod tests {
             .iter()
             .map(|(character_name, rank)| {
                 CombatantPlacement::new(
-                    UserId(format!("id-{}", character_name)),
+                    ParticipantId::Test(character_name.to_string()),
                     format!("owner-{}", character_name),
                     character_name.to_string(),
                     "a character".to_string(),

@@ -5,10 +5,10 @@ use chrono::{DateTime, Utc};
 /// as a combatant nobody owns.
 ///
 /// Only the character is remembered, never the participant who entered it: the champion fights on
-/// under [`Combatant::CHAMPION_PARTICIPANT_ID`] so that its former owner is free to enter a new
-/// character of their own.
+/// under [`ParticipantId::Champion`] so that its former owner is free to enter a new character of
+/// their own.
 ///
-/// [`Combatant::CHAMPION_PARTICIPANT_ID`]: crate::value_object::battle_royale::combatant::Combatant::CHAMPION_PARTICIPANT_ID
+/// [`ParticipantId::Champion`]: crate::value_object::battle_royale::participant_id::ParticipantId::Champion
 #[derive(Clone, Debug)]
 pub struct BattleRoyaleChampion {
     guild_id: String,
@@ -102,6 +102,7 @@ impl BattleRoyaleChampion {
 mod tests {
     use super::*;
     use crate::value_object::battle_royale::combatant::Combatant;
+    use crate::value_object::battle_royale::participant_id::ParticipantId;
     use crate::value_object::user_id::UserId;
     use chrono::TimeZone;
 
@@ -114,7 +115,7 @@ mod tests {
 
     fn combatant_placement(participant_id: &str) -> CombatantPlacement {
         CombatantPlacement::new(
-            UserId(participant_id.to_string()),
+            ParticipantId::Member(UserId(participant_id.to_string())),
             "participant".to_string(),
             "a hero".to_string(),
             "a swordsman".to_string(),

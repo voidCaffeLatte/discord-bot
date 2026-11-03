@@ -91,7 +91,7 @@ pub async fn run(
         return Ok(());
     };
 
-    let participant_id = UserId(interaction.user.id.to_string());
+    let user_id = UserId(interaction.user.id.to_string());
     let participant_display_name = interaction
         .member
         .as_ref()
@@ -102,7 +102,7 @@ pub async fn run(
     let use_case_result = join_battle_royale_use_case
         .run(
             &guild_id.to_string(),
-            &participant_id,
+            &user_id,
             &participant_display_name,
             &arguments.character_name,
             &arguments.character_profile,

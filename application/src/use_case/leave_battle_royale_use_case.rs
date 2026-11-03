@@ -25,7 +25,7 @@ impl LeaveBattleRoyaleUseCase {
     pub async fn run(
         &self,
         guild_id: &str,
-        participant_id: &UserId,
+        user_id: &UserId,
         at: &DateTime<Utc>,
     ) -> Result<UseCaseResult, Error> {
         let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;
@@ -38,7 +38,7 @@ impl LeaveBattleRoyaleUseCase {
         };
 
         battle_royale
-            .remove_combatant(participant_id, at)
+            .remove_combatant(user_id, at)
             .map_err(|error| match error {
                 battle_royale::RemoveCombatantError::AlreadyClosed => Error::AlreadyClosed,
                 battle_royale::RemoveCombatantError::CombatantNotFound => Error::CombatantNotFound,

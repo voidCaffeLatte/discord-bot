@@ -1,11 +1,12 @@
 use crate::model::battle_royale_champion::BattleRoyaleChampion;
 use crate::value_object::battle_royale::combatant_kind::CombatantKind;
+use crate::value_object::battle_royale::participant_id::ParticipantId;
 use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Utc};
 
 #[derive(Clone, Debug)]
 pub struct Combatant {
-    participant_id: UserId,
+    participant_id: ParticipantId,
     participant_display_name: String,
     character_name: String,
     character_profile: String,
@@ -16,14 +17,14 @@ pub struct Combatant {
 
 impl Combatant {
     pub fn new(
-        participant_id: UserId,
+        user_id: UserId,
         participant_display_name: String,
         character_name: String,
         character_profile: String,
         registered_at: DateTime<Utc>,
     ) -> Self {
         Self {
-            participant_id,
+            participant_id: ParticipantId::Member(user_id),
             participant_display_name,
             character_name,
             character_profile,
@@ -44,7 +45,7 @@ impl Combatant {
         registered_at: DateTime<Utc>,
     ) -> Self {
         Self {
-            participant_id: Self::test_participant_id(&test_name),
+            participant_id: ParticipantId::Test(test_name.clone()),
             character_name: test_name.clone(),
             participant_display_name: test_name,
             character_profile,
@@ -58,14 +59,14 @@ impl Combatant {
     /// title to be taken from somebody.
     ///
     /// The character keeps the display name of the participant who won with it, but not their
-    /// participant ID: it is entered under [`Self::CHAMPION_PARTICIPANT_ID`] instead, which leaves
-    /// that participant free to enter a new character of their own.
+    /// participant ID: it is entered under [`ParticipantId::Champion`] instead, which leaves that
+    /// participant free to enter a new character of their own.
     pub fn new_as_champion(
         battle_royale_champion: &BattleRoyaleChampion,
         registered_at: DateTime<Utc>,
     ) -> Self {
         Self {
-            participant_id: UserId(Self::CHAMPION_PARTICIPANT_ID.to_string()),
+            participant_id: ParticipantId::Champion,
             participant_display_name: battle_royale_champion
                 .participant_display_name()
                 .to_string(),
@@ -77,17 +78,7 @@ impl Combatant {
         }
     }
 
-    /// A real participant ID is a Discord user ID and therefore always numeric, so this prefix can
-    /// never collide with one.
-    pub fn test_participant_id(test_name: &str) -> UserId {
-        UserId(format!("test-{}", test_name))
-    }
-
-    /// A real participant ID is a Discord user ID and therefore always numeric, so this can never
-    /// collide with one.
-    pub const CHAMPION_PARTICIPANT_ID: &'static str = "champion";
-
-    pub fn participant_id(&self) -> &UserId {
+    pub fn participant_id(&self) -> &ParticipantId {
         &self.participant_id
     }
 
@@ -142,7 +133,10 @@ mod tests {
     fn new_should_produce_a_combatant_of_a_member() {
         let combatant = combatant("a hero");
         assert!(!combatant.combatant_kind().is_test());
-        assert_eq!(combatant.participant_id().0, "user1");
+        assert_eq!(
+            combatant.participant_id(),
+            &ParticipantId::Member(UserId("user1".to_string()))
+        );
         assert_eq!(combatant.character_name(), "a hero");
     }
 
@@ -169,10 +163,18 @@ mod tests {
         assert_eq!(combatant.participant_display_name(), "dummy1");
     }
 
-    // A Discord user ID is always numeric, so a stand-in can never take a real participant's place
+    // Stand-ins are told apart by their name, so entering the same name rewrites the same stand-in
     #[test]
-    fn test_participant_id_should_never_collide_with_a_real_participant() {
-        assert_eq!(Combatant::test_participant_id("user1").0, "test-user1");
+    fn new_for_test_should_enter_under_the_given_name() {
+        let combatant = Combatant::new_for_test(
+            "dummy1".to_string(),
+            "a stand-in".to_string(),
+            tokyo(21, 10),
+        );
+        assert_eq!(
+            combatant.participant_id(),
+            &ParticipantId::Test("dummy1".to_string())
+        );
     }
 
     fn battle_royale_champion() -> BattleRoyaleChampion {
@@ -204,10 +206,9 @@ mod tests {
 
     // The former owner has to stay free to enter a character of their own alongside the champion
     #[test]
-    fn champion_participant_id_should_never_collide_with_a_real_participant() {
+    fn new_as_champion_should_enter_under_the_champion_seat() {
         let combatant = Combatant::new_as_champion(&battle_royale_champion(), tokyo(21, 0));
 
-        assert_eq!(combatant.participant_id().0, "champion");
-        assert!(combatant.participant_id().0.parse::<u64>().is_err());
+        assert_eq!(combatant.participant_id(), &ParticipantId::Champion);
     }
 }

@@ -1,9 +1,9 @@
 use crate::value_object::battle_royale::combatant::Combatant;
-use crate::value_object::user_id::UserId;
+use crate::value_object::battle_royale::participant_id::ParticipantId;
 
 #[derive(Clone, Debug)]
 pub struct CombatantPlacement {
-    participant_id: UserId,
+    participant_id: ParticipantId,
     participant_display_name: String,
     character_name: String,
     character_profile: String,
@@ -14,7 +14,7 @@ pub struct CombatantPlacement {
 
 impl CombatantPlacement {
     pub fn new(
-        participant_id: UserId,
+        participant_id: ParticipantId,
         participant_display_name: String,
         character_name: String,
         character_profile: String,
@@ -32,7 +32,7 @@ impl CombatantPlacement {
         }
     }
 
-    pub fn participant_id(&self) -> &UserId {
+    pub fn participant_id(&self) -> &ParticipantId {
         &self.participant_id
     }
 
