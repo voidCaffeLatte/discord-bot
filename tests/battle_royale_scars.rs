@@ -11,6 +11,7 @@ use application::use_case::finish_battle_royale_use_case::{
 use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::BattleRoyale;
 use domain::value_object::battle_royale::combatant::Combatant;
+use domain::value_object::user_id::UserId;
 use fluent::{FluentResource, concurrent::FluentBundle};
 use infrastructure::repository::in_memory_battle_royale_champion_repository::InMemoryBattleRoyaleChampionRepository;
 use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBattleRoyaleRepository;
@@ -84,7 +85,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         let defender = match champions.get("guild").await {
             Ok(champion) => Combatant::new_as_champion(&champion, now),
             Err(_) => Combatant::new(
-                "first".into(),
+                UserId("first".into()),
                 "owner".into(),
                 "騎士".into(),
                 "完全再生する騎士".into(),
@@ -94,7 +95,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         battle.register_combatant(defender).unwrap();
         battle
             .register_combatant(Combatant::new(
-                "challenger".into(),
+                UserId("challenger".into()),
                 "other".into(),
                 "魔術師".into(),
                 "炎の魔術師".into(),
@@ -141,7 +142,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         if count == 2 {
             battle
                 .register_combatant(Combatant::new(
-                    "new".into(),
+                    UserId("new".into()),
                     "owner".into(),
                     "新人".into(),
                     "戦士".into(),

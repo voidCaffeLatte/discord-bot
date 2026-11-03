@@ -1,5 +1,6 @@
 use crate::value_object::battle_royale::combatant::Combatant;
 use crate::value_object::battle_royale::phase::Phase;
+use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Utc};
 
 /// A character belongs to the round it was entered in and never outlives it, so every round starts
@@ -73,7 +74,7 @@ impl BattleRoyale {
 
     pub fn remove_combatant(
         &mut self,
-        participant_id: &str,
+        participant_id: &UserId,
         at: &DateTime<Utc>,
     ) -> Result<(), RemoveCombatantError> {
         if self.is_closed(at) {
@@ -247,7 +248,7 @@ mod tests {
         registered_at: DateTime<Utc>,
     ) -> Combatant {
         Combatant::new(
-            participant_id.to_string(),
+            UserId(participant_id.to_string()),
             "participant".to_string(),
             "a hero".to_string(),
             character_profile.to_string(),
@@ -401,18 +402,18 @@ mod tests {
             .unwrap();
 
         battle_royale
-            .remove_combatant("user1", &tokyo(21, 30))
+            .remove_combatant(&UserId("user1".to_string()), &tokyo(21, 30))
             .unwrap();
 
         assert_eq!(battle_royale.combatants().len(), 1);
-        assert_eq!(battle_royale.combatants()[0].participant_id(), "user2");
+        assert_eq!(battle_royale.combatants()[0].participant_id().0, "user2");
     }
 
     #[test]
     fn remove_combatant_should_report_a_participant_who_never_entered() {
         let mut battle_royale = battle_royale();
         let error = battle_royale
-            .remove_combatant("user1", &tokyo(21, 30))
+            .remove_combatant(&UserId("user1".to_string()), &tokyo(21, 30))
             .unwrap_err();
 
         assert!(matches!(error, RemoveCombatantError::CombatantNotFound));
@@ -437,7 +438,7 @@ mod tests {
 
         assert_eq!(removed_count, 2);
         assert_eq!(battle_royale.combatants().len(), 1);
-        assert_eq!(battle_royale.combatants()[0].participant_id(), "user1");
+        assert_eq!(battle_royale.combatants()[0].participant_id().0, "user1");
     }
 
     // Only the stand-ins are swept away, so the champion stays to defend its title

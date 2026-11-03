@@ -1,10 +1,11 @@
 use crate::model::battle_royale_champion::BattleRoyaleChampion;
 use crate::value_object::battle_royale::combatant_kind::CombatantKind;
+use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Utc};
 
 #[derive(Clone, Debug)]
 pub struct Combatant {
-    participant_id: String,
+    participant_id: UserId,
     participant_display_name: String,
     character_name: String,
     character_profile: String,
@@ -15,7 +16,7 @@ pub struct Combatant {
 
 impl Combatant {
     pub fn new(
-        participant_id: String,
+        participant_id: UserId,
         participant_display_name: String,
         character_name: String,
         character_profile: String,
@@ -64,7 +65,7 @@ impl Combatant {
         registered_at: DateTime<Utc>,
     ) -> Self {
         Self {
-            participant_id: Self::CHAMPION_PARTICIPANT_ID.to_string(),
+            participant_id: UserId(Self::CHAMPION_PARTICIPANT_ID.to_string()),
             participant_display_name: battle_royale_champion
                 .participant_display_name()
                 .to_string(),
@@ -78,16 +79,16 @@ impl Combatant {
 
     /// A real participant ID is a Discord user ID and therefore always numeric, so this prefix can
     /// never collide with one.
-    pub fn test_participant_id(test_name: &str) -> String {
-        format!("test-{}", test_name)
+    pub fn test_participant_id(test_name: &str) -> UserId {
+        UserId(format!("test-{}", test_name))
     }
 
     /// A real participant ID is a Discord user ID and therefore always numeric, so this can never
     /// collide with one.
     pub const CHAMPION_PARTICIPANT_ID: &'static str = "champion";
 
-    pub fn participant_id(&self) -> &str {
-        self.participant_id.as_str()
+    pub fn participant_id(&self) -> &UserId {
+        &self.participant_id
     }
 
     pub fn participant_display_name(&self) -> &str {
@@ -129,7 +130,7 @@ mod tests {
 
     fn combatant(character_name: &str) -> Combatant {
         Combatant::new(
-            "user1".to_string(),
+            UserId("user1".to_string()),
             "participant".to_string(),
             character_name.to_string(),
             "a swordsman".to_string(),
@@ -141,7 +142,7 @@ mod tests {
     fn new_should_produce_a_combatant_of_a_member() {
         let combatant = combatant("a hero");
         assert!(!combatant.combatant_kind().is_test());
-        assert_eq!(combatant.participant_id(), "user1");
+        assert_eq!(combatant.participant_id().0, "user1");
         assert_eq!(combatant.character_name(), "a hero");
     }
 
@@ -171,7 +172,7 @@ mod tests {
     // A Discord user ID is always numeric, so a stand-in can never take a real participant's place
     #[test]
     fn test_participant_id_should_never_collide_with_a_real_participant() {
-        assert_eq!(Combatant::test_participant_id("user1"), "test-user1");
+        assert_eq!(Combatant::test_participant_id("user1").0, "test-user1");
     }
 
     fn battle_royale_champion() -> BattleRoyaleChampion {
@@ -206,7 +207,7 @@ mod tests {
     fn champion_participant_id_should_never_collide_with_a_real_participant() {
         let combatant = Combatant::new_as_champion(&battle_royale_champion(), tokyo(21, 0));
 
-        assert_eq!(combatant.participant_id(), "champion");
-        assert!(combatant.participant_id().parse::<u64>().is_err());
+        assert_eq!(combatant.participant_id().0, "champion");
+        assert!(combatant.participant_id().0.parse::<u64>().is_err());
     }
 }

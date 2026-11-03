@@ -51,13 +51,14 @@ impl BattleResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::value_object::user_id::UserId;
 
     fn battle_result(ranks: &[(&str, u32)]) -> BattleResult {
         let combatant_placements = ranks
             .iter()
             .map(|(participant_display_name, rank)| {
                 CombatantPlacement::new(
-                    format!("id-{}", participant_display_name),
+                    UserId(format!("id-{}", participant_display_name)),
                     participant_display_name.to_string(),
                     format!("character of {}", participant_display_name),
                     "a character".to_string(),

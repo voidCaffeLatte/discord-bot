@@ -19,6 +19,7 @@ use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::BattleRoyale;
 use domain::model::battle_royale_venue::BattleRoyaleVenue;
 use domain::value_object::battle_royale::combatant::Combatant;
+use domain::value_object::user_id::UserId;
 use fluent::{FluentResource, concurrent::FluentBundle};
 use infrastructure::repository::in_memory_battle_royale_champion_repository::InMemoryBattleRoyaleChampionRepository;
 use infrastructure::repository::in_memory_battle_royale_repository::InMemoryBattleRoyaleRepository;
@@ -116,7 +117,7 @@ fn battle_royale(
     );
     battle_royale
         .register_combatant(Combatant::new(
-            "first".into(),
+            UserId("first".into()),
             "owner".into(),
             "騎士".into(),
             "鎧の騎士".into(),
@@ -125,7 +126,7 @@ fn battle_royale(
         .unwrap();
     battle_royale
         .register_combatant(Combatant::new(
-            "second".into(),
+            UserId("second".into()),
             "other".into(),
             "魔術師".into(),
             "炎の魔術師".into(),
@@ -224,9 +225,10 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
 
     let finishing = fixture.start_finishing().await;
 
+    let late_participant_id = UserId("late".into());
     let joining = join_use_case.run(
         "guild",
-        "late",
+        &late_participant_id,
         "late member",
         "剣士",
         "遅れた剣士",

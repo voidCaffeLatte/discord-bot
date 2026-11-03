@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use domain::model::battle_royale;
 use domain::model::battle_royale::CombatantRegistration;
 use domain::value_object::battle_royale::combatant::Combatant;
+use domain::value_object::user_id::UserId;
 use std::sync::Arc;
 
 pub struct JoinBattleRoyaleUseCase {
@@ -31,7 +32,7 @@ impl JoinBattleRoyaleUseCase {
     pub async fn run(
         &self,
         guild_id: &str,
-        participant_id: &str,
+        participant_id: &UserId,
         participant_display_name: &str,
         character_name: &str,
         character_profile: &str,
@@ -47,7 +48,7 @@ impl JoinBattleRoyaleUseCase {
         };
 
         let combatant = Combatant::new(
-            participant_id.to_string(),
+            participant_id.clone(),
             participant_display_name.to_string(),
             character_name.to_string(),
             character_profile.to_string(),

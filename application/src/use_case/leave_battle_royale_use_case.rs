@@ -3,6 +3,7 @@ use crate::repository::battle_royale_repository::BattleRoyaleRepository;
 use crate::service::battle_royale_guild_lock::BattleRoyaleGuildLock;
 use chrono::{DateTime, Utc};
 use domain::model::battle_royale;
+use domain::value_object::user_id::UserId;
 use std::sync::Arc;
 
 pub struct LeaveBattleRoyaleUseCase {
@@ -24,7 +25,7 @@ impl LeaveBattleRoyaleUseCase {
     pub async fn run(
         &self,
         guild_id: &str,
-        participant_id: &str,
+        participant_id: &UserId,
         at: &DateTime<Utc>,
     ) -> Result<UseCaseResult, Error> {
         let _guild_lock_guard = self.battle_royale_guild_lock.lock(guild_id).await;

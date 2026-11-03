@@ -4,6 +4,7 @@ use application::use_case::leave_battle_royale_use_case;
 use application::use_case::leave_battle_royale_use_case::LeaveBattleRoyaleUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
+use domain::value_object::user_id::UserId;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateCommandOption,
     CreateInteractionResponseFollowup,
@@ -37,7 +38,7 @@ pub async fn run(
         return Ok(());
     };
 
-    let participant_id = interaction.user.id.to_string();
+    let participant_id = UserId(interaction.user.id.to_string());
     let participant_display_name = interaction
         .member
         .as_ref()

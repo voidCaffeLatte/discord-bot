@@ -7,6 +7,7 @@ use application::use_case::join_battle_royale_use_case::JoinBattleRoyaleUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
 use domain::model::battle_royale::{BattleRoyale, CombatantRegistration};
+use domain::value_object::user_id::UserId;
 use fluent::fluent_args;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateCommandOption,
@@ -90,7 +91,7 @@ pub async fn run(
         return Ok(());
     };
 
-    let participant_id = interaction.user.id.to_string();
+    let participant_id = UserId(interaction.user.id.to_string());
     let participant_display_name = interaction
         .member
         .as_ref()

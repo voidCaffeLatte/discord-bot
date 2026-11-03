@@ -1,8 +1,9 @@
 use crate::value_object::battle_royale::combatant::Combatant;
+use crate::value_object::user_id::UserId;
 
 #[derive(Clone, Debug)]
 pub struct CombatantPlacement {
-    participant_id: String,
+    participant_id: UserId,
     participant_display_name: String,
     character_name: String,
     character_profile: String,
@@ -13,7 +14,7 @@ pub struct CombatantPlacement {
 
 impl CombatantPlacement {
     pub fn new(
-        participant_id: String,
+        participant_id: UserId,
         participant_display_name: String,
         character_name: String,
         character_profile: String,
@@ -31,14 +32,14 @@ impl CombatantPlacement {
         }
     }
 
-    pub fn participant_id(&self) -> &str {
-        self.participant_id.as_str()
+    pub fn participant_id(&self) -> &UserId {
+        &self.participant_id
     }
 
     /// Preserve the character as it entered this battle, before the winner receives a new scar.
     pub fn from_combatant(combatant: &Combatant, rank: u32, epilogue: String) -> Self {
         let mut placement = Self::new(
-            combatant.participant_id().to_string(),
+            combatant.participant_id().clone(),
             combatant.participant_display_name().to_string(),
             combatant.character_name().to_string(),
             combatant.character_profile().to_string(),

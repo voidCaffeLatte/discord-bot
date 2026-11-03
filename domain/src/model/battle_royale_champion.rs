@@ -102,6 +102,7 @@ impl BattleRoyaleChampion {
 mod tests {
     use super::*;
     use crate::value_object::battle_royale::combatant::Combatant;
+    use crate::value_object::user_id::UserId;
     use chrono::TimeZone;
 
     fn tokyo(hour: u32, minute: u32) -> DateTime<Utc> {
@@ -113,7 +114,7 @@ mod tests {
 
     fn combatant_placement(participant_id: &str) -> CombatantPlacement {
         CombatantPlacement::new(
-            participant_id.to_string(),
+            UserId(participant_id.to_string()),
             "participant".to_string(),
             "a hero".to_string(),
             "a swordsman".to_string(),
