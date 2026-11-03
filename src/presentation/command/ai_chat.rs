@@ -6,6 +6,7 @@ use application::use_case::chat_ai_use_case::ChatAIUseCase;
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
 use domain::model::ai_chat_character;
+use domain::value_object::user_id::UserId;
 use fluent::fluent_args;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateAttachment, CreateCommand,
@@ -80,7 +81,7 @@ pub async fn run(
 
     let now = Utc::now();
 
-    let user_id = interaction.user.id.to_string();
+    let user_id = UserId(interaction.user.id.to_string());
     let user_name = interaction
         .member
         .as_ref()

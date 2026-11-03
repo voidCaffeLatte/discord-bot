@@ -8,6 +8,7 @@ use common::unique_collection::UniqueCollection;
 use domain::model::ai_chat_activity::AIChatActivity;
 use domain::model::ai_chat_character;
 use domain::value_object::ai_text::AIText;
+use domain::value_object::user_id::UserId;
 use fluent::fluent_args;
 use std::sync::Arc;
 
@@ -37,7 +38,7 @@ impl ChatAICharactersUseCase {
 
     pub async fn run(
         &self,
-        user_id: &str,
+        user_id: &UserId,
         ai_chat_character_ids: &UniqueCollection<ai_chat_character::Id>,
         message: &str,
         at: &DateTime<Utc>,
@@ -59,7 +60,7 @@ impl ChatAICharactersUseCase {
         let mut ai_chat_activity = match self.ai_chat_activity_repository.get(user_id) {
             Ok(ai_chat_activity) => ai_chat_activity,
             Err(ai_chat_activity_repository::Error::EntryNotFound(_)) => {
-                AIChatActivity::with_key(user_id.to_string())
+                AIChatActivity::with_key(user_id.clone())
             }
         };
         let current_chat_count = ai_chat_activity.current_chat_count(at);

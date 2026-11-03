@@ -11,6 +11,7 @@ use domain::model::ai_chat_activity::AIChatActivity;
 use domain::model::ai_chat_character;
 use domain::model::ai_chat_history::{AIChatHistory, ChatEntry};
 use domain::value_object::ai_text::AIText;
+use domain::value_object::user_id::UserId;
 use fluent::fluent_args;
 use std::sync::Arc;
 
@@ -43,7 +44,7 @@ impl ChatAIUseCase {
 
     pub async fn run(
         &self,
-        user_id: &str,
+        user_id: &UserId,
         user_name: &str,
         ai_chat_character_id: ai_chat_character::Id,
         message: &str,
@@ -65,7 +66,7 @@ impl ChatAIUseCase {
         let mut ai_chat_activity = match self.ai_chat_activity_repository.get(user_id) {
             Ok(ai_chat_activity) => ai_chat_activity,
             Err(ai_chat_activity_repository::Error::EntryNotFound(_)) => {
-                AIChatActivity::with_key(user_id.to_string())
+                AIChatActivity::with_key(user_id.clone())
             }
         };
         let current_chat_count = ai_chat_activity.current_chat_count(at);
@@ -79,7 +80,7 @@ impl ChatAIUseCase {
         {
             Ok(ai_chat_history) => ai_chat_history,
             Err(ai_chat_history_repository::Error::EntryNotFound(_)) => {
-                AIChatHistory::with_key(user_id.to_string(), ai_chat_character.id().clone())
+                AIChatHistory::with_key(user_id.clone(), ai_chat_character.id().clone())
             }
         };
 

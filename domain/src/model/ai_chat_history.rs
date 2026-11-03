@@ -1,8 +1,9 @@
 use crate::model::ai_chat_character;
+use crate::value_object::user_id::UserId;
 
 #[derive(Clone)]
 pub struct AIChatHistory {
-    user_id: String,
+    user_id: UserId,
     ai_chat_character_id: ai_chat_character::Id,
     chat_entries: Vec<ChatEntry>,
 }
@@ -10,7 +11,7 @@ pub struct AIChatHistory {
 impl AIChatHistory {
     const MAX_ENTRY_COUNT: u32 = 2;
 
-    pub fn with_key(user_id: String, ai_chat_character_id: ai_chat_character::Id) -> Self {
+    pub fn with_key(user_id: UserId, ai_chat_character_id: ai_chat_character::Id) -> Self {
         Self {
             user_id,
             ai_chat_character_id,
@@ -18,7 +19,7 @@ impl AIChatHistory {
         }
     }
 
-    pub fn user_id(&self) -> &str {
+    pub fn user_id(&self) -> &UserId {
         &self.user_id
     }
 
@@ -52,7 +53,7 @@ mod tests {
 
     #[fixture]
     fn history() -> AIChatHistory {
-        AIChatHistory::with_key("user1".to_string(), Id(1))
+        AIChatHistory::with_key(UserId("user1".to_string()), Id(1))
     }
 
     fn entry(n: u32) -> ChatEntry {

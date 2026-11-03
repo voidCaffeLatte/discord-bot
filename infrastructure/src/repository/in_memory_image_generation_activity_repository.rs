@@ -3,9 +3,10 @@ use application::repository::image_generation_activity_repository::{
 };
 use dashmap::DashMap;
 use domain::model::image_generation_activity::ImageGenerationActivity;
+use domain::value_object::user_id::UserId;
 
 pub struct InMemoryImageGenerationActivityRepository {
-    image_generation_activities: DashMap<String, ImageGenerationActivity>,
+    image_generation_activities: DashMap<UserId, ImageGenerationActivity>,
 }
 
 impl Default for InMemoryImageGenerationActivityRepository {
@@ -23,16 +24,15 @@ impl InMemoryImageGenerationActivityRepository {
 }
 
 impl ImageGenerationActivityRepository for InMemoryImageGenerationActivityRepository {
-    fn get(&self, user_id: &str) -> Result<ImageGenerationActivity, Error> {
-        let user_id = user_id.to_string();
+    fn get(&self, user_id: &UserId) -> Result<ImageGenerationActivity, Error> {
         self.image_generation_activities
-            .get(&user_id)
+            .get(user_id)
             .map(|entry| entry.clone())
-            .ok_or(Error::EntryNotFound(user_id))
+            .ok_or_else(|| Error::EntryNotFound(user_id.clone()))
     }
 
     fn set(&self, ai_chat_activity: ImageGenerationActivity) {
         self.image_generation_activities
-            .insert(ai_chat_activity.user_id().to_string(), ai_chat_activity);
+            .insert(ai_chat_activity.user_id().clone(), ai_chat_activity);
     }
 }

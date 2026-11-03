@@ -29,6 +29,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use common::fluent_proxy::FluentProxy;
 use dashmap::DashSet;
+use domain::value_object::user_id::UserId;
 use fluent::FluentResource;
 use fluent::concurrent::FluentBundle;
 use gemini::GeminiClient;
@@ -341,7 +342,7 @@ async fn main() {
 struct Handler {
     dependencies: Arc<Dependencies>,
     modal_interaction_factories: HashMap<String, Box<dyn ModalInteractionFactory + Send + Sync>>,
-    running_users: DashSet<String>,
+    running_users: DashSet<UserId>,
     battle_royale_scheduler: Arc<BattleRoyaleScheduler>,
     is_battle_royale_scheduler_started: AtomicBool,
     webhook_logger: Option<Arc<WebhookLogger>>,
@@ -426,7 +427,7 @@ impl EventHandler for Handler {
                     }
                 };
 
-                let user_id = command_interaction.user.id.to_string();
+                let user_id = UserId(command_interaction.user.id.to_string());
                 if !self.running_users.insert(user_id.clone()) {
                     self.report_command_error(
                         &context,

@@ -1,8 +1,9 @@
+use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Datelike, Utc};
 
 #[derive(Clone)]
 pub struct ImageGenerationActivity {
-    user_id: String,
+    user_id: UserId,
     count: u32,
     last_generated_at: Option<DateTime<Utc>>,
 }
@@ -10,7 +11,7 @@ pub struct ImageGenerationActivity {
 impl ImageGenerationActivity {
     pub const MAX_COUNT_PER_DAY: u32 = 2;
 
-    pub fn with_key(user_id: String) -> Self {
+    pub fn with_key(user_id: UserId) -> Self {
         Self {
             user_id,
             count: 0,
@@ -18,7 +19,7 @@ impl ImageGenerationActivity {
         }
     }
 
-    pub fn user_id(&self) -> &str {
+    pub fn user_id(&self) -> &UserId {
         &self.user_id
     }
 
@@ -64,7 +65,7 @@ mod tests {
     #[case(1, true)]
     #[case(2, false)]
     fn is_available_should_reflect_daily_limit(#[case] increments: u32, #[case] expected: bool) {
-        let mut activity = ImageGenerationActivity::with_key("user1".to_string());
+        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
         let at = tokyo(3, 28, 12, 0);
         for _ in 0..increments {
             activity.increment_count(&at);
@@ -74,7 +75,7 @@ mod tests {
 
     #[test]
     fn is_available_should_reset_after_tokyo_day_change() {
-        let mut activity = ImageGenerationActivity::with_key("user1".to_string());
+        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
         let day1 = tokyo(3, 28, 12, 0);
         activity.increment_count(&day1);
         activity.increment_count(&day1);
@@ -86,7 +87,7 @@ mod tests {
 
     #[test]
     fn increment_count_should_reset_then_increment_on_new_day() {
-        let mut activity = ImageGenerationActivity::with_key("user1".to_string());
+        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
         let day1 = tokyo(3, 28, 12, 0);
         activity.increment_count(&day1);
         activity.increment_count(&day1);

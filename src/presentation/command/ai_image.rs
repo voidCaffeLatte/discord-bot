@@ -4,6 +4,7 @@ use application::use_case::generate_ai_image_use_case::{GenerateAIImageUseCase, 
 use chrono::Utc;
 use common::fluent_proxy::FluentProxy;
 use domain::model::image_generation_activity::ImageGenerationActivity;
+use domain::value_object::user_id::UserId;
 use fluent::fluent_args;
 use serenity::all::{
     CommandInteraction, CommandOptionType, Context, CreateAttachment, CreateCommand,
@@ -52,7 +53,7 @@ pub async fn run(
 
     let now = Utc::now();
 
-    let user_id = interaction.user.id.to_string();
+    let user_id = UserId(interaction.user.id.to_string());
 
     let use_case_result = match generate_ai_image_use_case
         .run(&user_id, &arguments.prompt, &now)

@@ -3,6 +3,7 @@ use crate::repository::image_generation_activity_repository;
 use crate::repository::image_generation_activity_repository::ImageGenerationActivityRepository;
 use chrono::{DateTime, Utc};
 use domain::model::image_generation_activity::ImageGenerationActivity;
+use domain::value_object::user_id::UserId;
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -26,14 +27,12 @@ impl GenerateAIImageUseCase {
 
     pub async fn run(
         &self,
-        user_id: impl Into<String>,
+        user_id: &UserId,
         prompt: impl Into<String>,
         at: &DateTime<Utc>,
     ) -> Result<UseCaseResult, UseCaseError> {
-        let user_id = user_id.into();
-
         let mut image_generation_activity =
-            match self.image_generation_activity_repository.get(&user_id) {
+            match self.image_generation_activity_repository.get(user_id) {
                 Ok(image_generation_activity) => image_generation_activity,
                 Err(image_generation_activity_repository::Error::EntryNotFound(_)) => {
                     ImageGenerationActivity::with_key(user_id.clone())
