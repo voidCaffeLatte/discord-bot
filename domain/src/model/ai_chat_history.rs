@@ -53,7 +53,7 @@ mod tests {
 
     #[fixture]
     fn history() -> AIChatHistory {
-        AIChatHistory::with_key(UserId("user1".to_string()), Id(1))
+        AIChatHistory::with_key(UserId(1), Id(1))
     }
 
     fn entry(n: u32) -> ChatEntry {

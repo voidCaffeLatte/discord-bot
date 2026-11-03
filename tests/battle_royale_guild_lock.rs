@@ -117,7 +117,7 @@ fn battle_royale(
     );
     battle_royale
         .register_combatant(Combatant::new(
-            UserId("first".into()),
+            UserId(1),
             "owner".into(),
             "騎士".into(),
             "鎧の騎士".into(),
@@ -126,7 +126,7 @@ fn battle_royale(
         .unwrap();
     battle_royale
         .register_combatant(Combatant::new(
-            UserId("second".into()),
+            UserId(2),
             "other".into(),
             "魔術師".into(),
             "炎の魔術師".into(),
@@ -225,7 +225,7 @@ async fn a_round_being_fought_turns_everyone_else_away_without_waiting() {
 
     let finishing = fixture.start_finishing().await;
 
-    let late_user_id = UserId("late".into());
+    let late_user_id = UserId(3);
     let joining = join_use_case.run(
         "guild",
         &late_user_id,

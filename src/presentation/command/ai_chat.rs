@@ -81,7 +81,7 @@ pub async fn run(
 
     let now = Utc::now();
 
-    let user_id = UserId(interaction.user.id.to_string());
+    let user_id = UserId(interaction.user.id.get());
     let user_name = interaction
         .member
         .as_ref()

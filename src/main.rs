@@ -427,7 +427,7 @@ impl EventHandler for Handler {
                     }
                 };
 
-                let user_id = UserId(command_interaction.user.id.to_string());
+                let user_id = UserId(command_interaction.user.id.get());
                 if !self.running_users.insert(user_id.clone()) {
                     self.report_command_error(
                         &context,

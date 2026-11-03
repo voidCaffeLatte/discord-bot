@@ -104,7 +104,7 @@ pub async fn run(
 
     let now = Utc::now();
 
-    let user_id = UserId(interaction.user.id.to_string());
+    let user_id = UserId(interaction.user.id.get());
 
     let use_case_result = chat_ai_characters_use_case
         .run(&user_id, &arguments.character_ids, &arguments.theme, &now)

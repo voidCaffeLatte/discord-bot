@@ -65,7 +65,7 @@ mod tests {
     #[case(1, true)]
     #[case(2, false)]
     fn is_available_should_reflect_daily_limit(#[case] increments: u32, #[case] expected: bool) {
-        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
+        let mut activity = ImageGenerationActivity::with_key(UserId(1));
         let at = tokyo(3, 28, 12, 0);
         for _ in 0..increments {
             activity.increment_count(&at);
@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn is_available_should_reset_after_tokyo_day_change() {
-        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
+        let mut activity = ImageGenerationActivity::with_key(UserId(1));
         let day1 = tokyo(3, 28, 12, 0);
         activity.increment_count(&day1);
         activity.increment_count(&day1);
@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn increment_count_should_reset_then_increment_on_new_day() {
-        let mut activity = ImageGenerationActivity::with_key(UserId("user1".to_string()));
+        let mut activity = ImageGenerationActivity::with_key(UserId(1));
         let day1 = tokyo(3, 28, 12, 0);
         activity.increment_count(&day1);
         activity.increment_count(&day1);

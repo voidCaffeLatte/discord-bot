@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn current_chat_count_should_return_zero_when_no_activity() {
-        let activity = AIChatActivity::with_key(UserId("user1".to_string()));
+        let activity = AIChatActivity::with_key(UserId(1));
         assert_eq!(activity.current_chat_count(&tokyo(3, 28, 12, 0)), 0);
     }
 
@@ -67,7 +67,7 @@ mod tests {
         #[case] query_at: DateTime<Utc>,
         #[case] expected: u32,
     ) {
-        let mut activity = AIChatActivity::with_key(UserId("user1".to_string()));
+        let mut activity = AIChatActivity::with_key(UserId(1));
         activity.increment_chat_count(&tokyo(3, 28, 15, 0));
         assert_eq!(activity.current_chat_count(&query_at), expected);
     }
@@ -78,14 +78,14 @@ mod tests {
     fn current_chat_count_should_not_reset_when_at_is_not_after_last(
         #[case] query_at: DateTime<Utc>,
     ) {
-        let mut activity = AIChatActivity::with_key(UserId("user1".to_string()));
+        let mut activity = AIChatActivity::with_key(UserId(1));
         activity.increment_chat_count(&tokyo(3, 28, 12, 0));
         assert_eq!(activity.current_chat_count(&query_at), 1);
     }
 
     #[test]
     fn increment_chat_count_should_accumulate_on_same_day() {
-        let mut activity = AIChatActivity::with_key(UserId("user1".to_string()));
+        let mut activity = AIChatActivity::with_key(UserId(1));
         activity.increment_chat_count(&tokyo(3, 28, 10, 0));
         activity.increment_chat_count(&tokyo(3, 28, 11, 0));
         activity.increment_chat_count(&tokyo(3, 28, 12, 0));
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn increment_chat_count_should_reset_then_increment_on_new_day() {
-        let mut activity = AIChatActivity::with_key(UserId("user1".to_string()));
+        let mut activity = AIChatActivity::with_key(UserId(1));
         activity.increment_chat_count(&tokyo(3, 28, 12, 0));
         activity.increment_chat_count(&tokyo(3, 28, 13, 0));
 

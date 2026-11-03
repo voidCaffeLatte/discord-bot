@@ -113,9 +113,9 @@ mod tests {
             .with_timezone(&Utc)
     }
 
-    fn combatant_placement(participant_id: &str) -> CombatantPlacement {
+    fn combatant_placement(user_id: u64) -> CombatantPlacement {
         CombatantPlacement::new(
-            ParticipantId::Member(UserId(participant_id.to_string())),
+            ParticipantId::Member(UserId(user_id)),
             "participant".to_string(),
             "a hero".to_string(),
             "a swordsman".to_string(),
@@ -128,7 +128,7 @@ mod tests {
     fn crown_should_record_the_winning_character() {
         let battle_royale_champion = BattleRoyaleChampion::crown(
             "guild1".to_string(),
-            &combatant_placement("user1"),
+            &combatant_placement(1),
             tokyo(22, 0),
         );
 

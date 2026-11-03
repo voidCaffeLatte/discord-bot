@@ -121,7 +121,7 @@ mod tests {
 
     fn combatant(character_name: &str) -> Combatant {
         Combatant::new(
-            UserId("user1".to_string()),
+            UserId(1),
             "participant".to_string(),
             character_name.to_string(),
             "a swordsman".to_string(),
@@ -135,7 +135,7 @@ mod tests {
         assert!(!combatant.combatant_kind().is_test());
         assert_eq!(
             combatant.participant_id(),
-            &ParticipantId::Member(UserId("user1".to_string()))
+            &ParticipantId::Member(UserId(1))
         );
         assert_eq!(combatant.character_name(), "a hero");
     }

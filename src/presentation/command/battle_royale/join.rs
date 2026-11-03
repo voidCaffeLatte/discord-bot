@@ -91,7 +91,7 @@ pub async fn run(
         return Ok(());
     };
 
-    let user_id = UserId(interaction.user.id.to_string());
+    let user_id = UserId(interaction.user.id.get());
     let participant_display_name = interaction
         .member
         .as_ref()

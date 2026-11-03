@@ -85,7 +85,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         let defender = match champions.get("guild").await {
             Ok(champion) => Combatant::new_as_champion(&champion, now),
             Err(_) => Combatant::new(
-                UserId("first".into()),
+                UserId(1),
                 "owner".into(),
                 "騎士".into(),
                 "完全再生する騎士".into(),
@@ -95,7 +95,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         battle.register_combatant(defender).unwrap();
         battle
             .register_combatant(Combatant::new(
-                UserId("challenger".into()),
+                UserId(2),
                 "other".into(),
                 "魔術師".into(),
                 "炎の魔術師".into(),
@@ -142,7 +142,7 @@ async fn scars_survive_defences_stop_at_three_and_reset_on_a_new_champion() {
         if count == 2 {
             battle
                 .register_combatant(Combatant::new(
-                    UserId("new".into()),
+                    UserId(3),
                     "owner".into(),
                     "新人".into(),
                     "戦士".into(),

@@ -244,13 +244,9 @@ mod tests {
         )
     }
 
-    fn combatant(
-        user_id: &str,
-        character_profile: &str,
-        registered_at: DateTime<Utc>,
-    ) -> Combatant {
+    fn combatant(user_id: u64, character_profile: &str, registered_at: DateTime<Utc>) -> Combatant {
         Combatant::new(
-            UserId(user_id.to_string()),
+            UserId(user_id),
             "participant".to_string(),
             "a hero".to_string(),
             character_profile.to_string(),
@@ -297,12 +293,12 @@ mod tests {
         let mut battle_royale = battle_royale();
 
         let registration = battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap();
         assert_eq!(registration, CombatantRegistration::Created);
 
         let registration = battle_royale
-            .register_combatant(combatant("user2", "an archer", tokyo(21, 20)))
+            .register_combatant(combatant(2, "an archer", tokyo(21, 20)))
             .unwrap();
         assert_eq!(registration, CombatantRegistration::Created);
 
@@ -313,11 +309,11 @@ mod tests {
     fn register_combatant_should_overwrite_the_combatant_of_the_same_participant() {
         let mut battle_royale = battle_royale();
         battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap();
 
         let registration = battle_royale
-            .register_combatant(combatant("user1", "an archer", tokyo(21, 30)))
+            .register_combatant(combatant(1, "an archer", tokyo(21, 30)))
             .unwrap();
 
         assert_eq!(registration, CombatantRegistration::Updated);
@@ -333,16 +329,13 @@ mod tests {
         let mut battle_royale = battle_royale();
         for index in 0..BattleRoyale::MAXIMUM_COMBATANT_COUNT {
             battle_royale
-                .register_combatant(combatant(
-                    &format!("user{}", index),
-                    "a swordsman",
-                    tokyo(21, 10),
-                ))
+                .register_combatant(combatant(index as u64, "a swordsman", tokyo(21, 10)))
                 .unwrap();
         }
 
+        let latecomer_user_id = BattleRoyale::MAXIMUM_COMBATANT_COUNT as u64;
         let error = battle_royale
-            .register_combatant(combatant("latecomer", "an archer", tokyo(21, 20)))
+            .register_combatant(combatant(latecomer_user_id, "an archer", tokyo(21, 20)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::RosterFull));
@@ -359,16 +352,12 @@ mod tests {
         let mut battle_royale = battle_royale();
         for index in 0..BattleRoyale::MAXIMUM_COMBATANT_COUNT {
             battle_royale
-                .register_combatant(combatant(
-                    &format!("user{}", index),
-                    "a swordsman",
-                    tokyo(21, 10),
-                ))
+                .register_combatant(combatant(index as u64, "a swordsman", tokyo(21, 10)))
                 .unwrap();
         }
 
         let registration = battle_royale
-            .register_combatant(combatant("user0", "an archer", tokyo(21, 20)))
+            .register_combatant(combatant(0, "an archer", tokyo(21, 20)))
             .unwrap();
 
         assert_eq!(registration, CombatantRegistration::Updated);
@@ -386,7 +375,7 @@ mod tests {
     fn register_combatant_should_be_rejected_once_the_battle_starts() {
         let mut battle_royale = battle_royale();
         let error = battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(22, 0)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(22, 0)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
@@ -397,20 +386,20 @@ mod tests {
     fn remove_combatant_should_drop_only_the_given_participant() {
         let mut battle_royale = battle_royale();
         battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap();
         battle_royale
-            .register_combatant(combatant("user2", "an archer", tokyo(21, 20)))
+            .register_combatant(combatant(2, "an archer", tokyo(21, 20)))
             .unwrap();
 
         battle_royale
-            .remove_combatant(&UserId("user1".to_string()), &tokyo(21, 30))
+            .remove_combatant(&UserId(1), &tokyo(21, 30))
             .unwrap();
 
         assert_eq!(battle_royale.combatants().len(), 1);
         assert_eq!(
             battle_royale.combatants()[0].participant_id(),
-            &ParticipantId::Member(UserId("user2".to_string()))
+            &ParticipantId::Member(UserId(2))
         );
     }
 
@@ -418,7 +407,7 @@ mod tests {
     fn remove_combatant_should_report_a_participant_who_never_entered() {
         let mut battle_royale = battle_royale();
         let error = battle_royale
-            .remove_combatant(&UserId("user1".to_string()), &tokyo(21, 30))
+            .remove_combatant(&UserId(1), &tokyo(21, 30))
             .unwrap_err();
 
         assert!(matches!(error, RemoveCombatantError::CombatantNotFound));
@@ -428,7 +417,7 @@ mod tests {
     fn remove_test_combatants_should_keep_the_combatants_the_members_entered() {
         let mut battle_royale = battle_royale();
         battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap();
         battle_royale
             .register_combatant(test_combatant("dummy1", tokyo(21, 20)))
@@ -445,7 +434,7 @@ mod tests {
         assert_eq!(battle_royale.combatants().len(), 1);
         assert_eq!(
             battle_royale.combatants()[0].participant_id(),
-            &ParticipantId::Member(UserId("user1".to_string()))
+            &ParticipantId::Member(UserId(1))
         );
     }
 
@@ -479,7 +468,7 @@ mod tests {
             .unwrap();
 
         let registration = battle_royale
-            .register_combatant(combatant("user1", "an archer", tokyo(21, 10)))
+            .register_combatant(combatant(1, "an archer", tokyo(21, 10)))
             .unwrap();
 
         assert_eq!(registration, CombatantRegistration::Created);
@@ -535,7 +524,7 @@ mod tests {
         battle_royale.close(&tokyo(21, 30)).unwrap();
 
         let error = battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 40)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 40)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
@@ -578,7 +567,7 @@ mod tests {
         battle_royale.start_fighting(&tokyo(22, 0)).unwrap();
 
         let error = battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
@@ -590,7 +579,7 @@ mod tests {
         battle_royale.finish();
 
         let error = battle_royale
-            .register_combatant(combatant("user1", "a swordsman", tokyo(21, 10)))
+            .register_combatant(combatant(1, "a swordsman", tokyo(21, 10)))
             .unwrap_err();
 
         assert!(matches!(error, RegisterCombatantError::AlreadyClosed));
