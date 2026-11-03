@@ -123,7 +123,7 @@ impl BattleRoyaleScheduler {
         if let Some(champion) = battle_royale
             .combatants()
             .iter()
-            .find(|combatant| combatant.combatant_kind().is_champion())
+            .find(|combatant| combatant.participant_id().is_champion())
         {
             info!(
                 "The previous champion {} is defending its title in guild {}",

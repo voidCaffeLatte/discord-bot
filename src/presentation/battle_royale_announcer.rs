@@ -39,7 +39,7 @@ impl BattleRoyaleAnnouncer {
         let champion = battle_royale
             .combatants()
             .iter()
-            .find(|combatant| combatant.combatant_kind().is_champion());
+            .find(|combatant| combatant.participant_id().is_champion());
 
         let starts_at = format_datetime_in_tokyo(battle_royale.starts_at());
         let message = match champion {

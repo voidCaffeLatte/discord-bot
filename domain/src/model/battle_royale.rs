@@ -105,7 +105,7 @@ impl BattleRoyale {
 
         let combatant_count = self.combatants.len();
         self.combatants
-            .retain(|combatant| !combatant.combatant_kind().is_test());
+            .retain(|combatant| !combatant.participant_id().is_test());
 
         Ok(combatant_count - self.combatants.len())
     }
@@ -455,7 +455,7 @@ mod tests {
 
         assert_eq!(removed_count, 1);
         assert_eq!(battle_royale.combatants().len(), 1);
-        assert!(battle_royale.combatants()[0].combatant_kind().is_champion());
+        assert!(battle_royale.combatants()[0].participant_id().is_champion());
     }
 
     // The champion is entered under an ID of its own, so the participant who won with it last time

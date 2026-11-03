@@ -8,3 +8,13 @@ pub enum ParticipantId {
     Champion,
     Test(String),
 }
+
+impl ParticipantId {
+    pub fn is_champion(&self) -> bool {
+        matches!(self, Self::Champion)
+    }
+
+    pub fn is_test(&self) -> bool {
+        matches!(self, Self::Test(_))
+    }
+}

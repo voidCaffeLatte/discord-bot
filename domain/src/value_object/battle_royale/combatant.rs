@@ -1,5 +1,4 @@
 use crate::model::battle_royale_champion::BattleRoyaleChampion;
-use crate::value_object::battle_royale::combatant_kind::CombatantKind;
 use crate::value_object::battle_royale::participant_id::ParticipantId;
 use crate::value_object::user_id::UserId;
 use chrono::{DateTime, Utc};
@@ -11,7 +10,6 @@ pub struct Combatant {
     character_name: String,
     character_profile: String,
     scars: Vec<String>,
-    combatant_kind: CombatantKind,
     registered_at: DateTime<Utc>,
 }
 
@@ -28,7 +26,6 @@ impl Combatant {
             participant_display_name,
             character_name,
             character_profile,
-            combatant_kind: CombatantKind::Member,
             scars: Vec::new(),
             registered_at,
         }
@@ -49,7 +46,6 @@ impl Combatant {
             character_name: test_name.clone(),
             participant_display_name: test_name,
             character_profile,
-            combatant_kind: CombatantKind::Test,
             scars: Vec::new(),
             registered_at,
         }
@@ -72,7 +68,6 @@ impl Combatant {
                 .to_string(),
             character_name: battle_royale_champion.character_name().to_string(),
             character_profile: battle_royale_champion.character_profile().to_string(),
-            combatant_kind: CombatantKind::Champion,
             scars: battle_royale_champion.scars().to_vec(),
             registered_at,
         }
@@ -92,10 +87,6 @@ impl Combatant {
 
     pub fn character_profile(&self) -> &str {
         self.character_profile.as_str()
-    }
-
-    pub fn combatant_kind(&self) -> CombatantKind {
-        self.combatant_kind
     }
 
     pub fn scars(&self) -> &[String] {
@@ -132,7 +123,6 @@ mod tests {
     #[test]
     fn new_should_produce_a_combatant_of_a_member() {
         let combatant = combatant("a hero");
-        assert!(!combatant.combatant_kind().is_test());
         assert_eq!(
             combatant.participant_id(),
             &ParticipantId::Member(UserId(1))
@@ -149,17 +139,6 @@ mod tests {
             tokyo(21, 10),
         );
         assert_eq!(combatant.character_name(), "dummy1");
-        assert_eq!(combatant.participant_display_name(), "dummy1");
-    }
-
-    #[test]
-    fn new_for_test_should_produce_a_stand_in_named_after_the_given_name() {
-        let combatant = Combatant::new_for_test(
-            "dummy1".to_string(),
-            "a stand-in".to_string(),
-            tokyo(21, 10),
-        );
-        assert!(combatant.combatant_kind().is_test());
         assert_eq!(combatant.participant_display_name(), "dummy1");
     }
 
@@ -194,14 +173,6 @@ mod tests {
         assert_eq!(combatant.participant_display_name(), "participant");
         assert_eq!(combatant.character_name(), "a hero");
         assert_eq!(combatant.character_profile(), "a swordsman");
-    }
-
-    #[test]
-    fn new_as_champion_should_produce_a_combatant_of_the_champion_kind() {
-        let combatant = Combatant::new_as_champion(&battle_royale_champion(), tokyo(21, 0));
-
-        assert!(combatant.combatant_kind().is_champion());
-        assert!(!combatant.combatant_kind().is_test());
     }
 
     // The former owner has to stay free to enter a character of their own alongside the champion
