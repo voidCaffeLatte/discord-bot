@@ -111,7 +111,7 @@ async fn main() {
     let gemini_text_client = GeminiClient::new(
         gemini_api_key.clone(),
         reqwest::Client::new(),
-        "gemini-3.8-flash".to_string(),
+        "gemini-4-hydrogen".to_string(),
     );
     let ai_text_generation_gateway = Arc::new(GeminiTextGenerationGateway::new(gemini_text_client));
 
@@ -260,7 +260,7 @@ async fn main() {
     let gemini_image_client = GeminiClient::new(
         gemini_api_key,
         reqwest::Client::new(),
-        "gemini-3.1-flash-image-preview".to_string(),
+        "gemini-nano-banana-3".to_string(),
     );
     let gemini_image_generation_gateway =
         Arc::new(GeminiImageGenerationGateway::new(gemini_image_client));
