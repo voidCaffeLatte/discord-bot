@@ -1,5 +1,5 @@
 {
-  description = "Development environment for discord-bot";
+  description = "Package and development environment for discord-bot";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -31,6 +31,38 @@
         );
     in
     {
+      packages = forEachSystem (
+        pkgs:
+        let
+          toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          rustPlatform = pkgs.makeRustPlatform {
+            cargo = toolchain;
+            rustc = toolchain;
+          };
+        in
+        {
+          default = rustPlatform.buildRustPackage {
+            pname = "discord-bot";
+            version = (pkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
+            src = ./.;
+            cargoLock.lockFile = ./Cargo.lock;
+
+            nativeBuildInputs = [ pkgs.pkg-config ];
+            buildInputs = [
+              pkgs.aws-lc
+              pkgs.openssl
+            ];
+
+            # The bot reads ./resource from its working directory, so whatever runs it has to place this file there.
+            postInstall = ''
+              install -Dm444 -t $out/share/discord-bot/resource/locale resource/locale/ja-JP.ftl
+            '';
+
+            meta.mainProgram = "discord-bot";
+          };
+        }
+      );
+
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShell {
           packages = [
