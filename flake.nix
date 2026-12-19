@@ -72,7 +72,6 @@
 
             pkgs.pkg-config
             pkgs.openssl
-            pkgs.libopus
 
             pkgs.go-task
           ];
