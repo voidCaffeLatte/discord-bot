@@ -79,7 +79,7 @@ Discord webhook, and `DISCORD_BOT_APPLICATION_ID`, which nothing reads at the mo
 `FIRESTORE_DATABASE_ID` the database to use: `development` locally, as `.env.template` has it, so
 that trying the bot out never touches the data production keeps in a database of its own.
 `GOOGLE_SERVICE_ACCOUNT_KEY_BASE64` takes the service account key itself rather than a path to it,
-encoded in Base64 so that one unquoted line works for direnv, `docker --env-file` and Railway alike.
+encoded in Base64 so that the JSON can be passed in an environment variable without any quoting.
 The account needs the Cloud Datastore User role.
 
 ```bash
@@ -122,10 +122,12 @@ through `task test`, which passes what follows `--` on to cargo (`task test -- v
 ## Deployment
 
 ```bash
-docker build -t discord-bot . && docker run --env-file .env discord-bot
+nix build # Leaves the bot in result/bin and the default messages in result/share/discord-bot
 ```
 
-[Railway](https://railway.app/) is also supported; `.railwayignore` is included.
+How to run the package is left to the host's configuration, which has to provide the variables in
+`.env.template` and, since the bot reads `./resource` from its working directory, place
+`resource/locale/ja-JP.ftl` from the package and a `resource/character.toml` there.
 
 ---
 

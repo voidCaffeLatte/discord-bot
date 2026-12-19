@@ -2,6 +2,7 @@
 !.env.template
 !.envrc
 /.direnv/
+/result
 /target/
 /resource/locale/*.override.ftl
 /resource/character.toml

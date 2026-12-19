@@ -74,7 +74,6 @@
             pkgs.openssl
             pkgs.libopus
 
-            pkgs.railway
             pkgs.go-task
           ];
         };

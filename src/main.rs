@@ -167,8 +167,7 @@ async fn main() {
         .expect("Environment variable \"GOOGLE_CLOUD_PROJECT\" is specified");
     let firestore_database_id = std::env::var("FIRESTORE_DATABASE_ID")
         .expect("Environment variable \"FIRESTORE_DATABASE_ID\" is specified");
-    // The key is passed in Base64, so that the JSON reads the same to direnv, `docker --env-file`
-    // and any host alike, none of which agree on how to quote it
+    // The key is in Base64, so that the JSON can be passed in an environment variable without any quoting
     let google_service_account_key_base64 = std::env::var("GOOGLE_SERVICE_ACCOUNT_KEY_BASE64")
         .expect("Environment variable \"GOOGLE_SERVICE_ACCOUNT_KEY_BASE64\" is specified");
     let google_service_account_key = BASE64_STANDARD
