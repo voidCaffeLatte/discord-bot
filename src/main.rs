@@ -111,7 +111,7 @@ async fn main() {
     let gemini_text_client = GeminiClient::new(
         gemini_api_key.clone(),
         reqwest::Client::new(),
-        "gemini-4-hydrogen".to_string(),
+        "gemini-helium".to_string(),
     );
     let ai_text_generation_gateway = Arc::new(GeminiTextGenerationGateway::new(gemini_text_client));
 
